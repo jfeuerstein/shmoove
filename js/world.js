@@ -1,144 +1,228 @@
-/* Shmoove — the spire. A square core with a path of ledges spiralling up it, generated one side at a time.
-   Every side is climbable with run, jump, ledge grab and wall kick alone. Everything else is a faster line. */
+/* Shmoove — the archipelago. An open cluster of floating ruin islands on a loose grid, joined by broken bridges.
+   Every bridge can be crossed both ways with run, jump, ledge grab and wall kick alone. Vaults are the exception:
+   each one asks for a wall-kick climb or for a move that only some climbers and relics have. */
 (function (root) {
   'use strict';
 
-  var C = 6;            // half-width of the core
-  var PD = 3.2;         // depth of the path ledges
-  var RW = 5.4;         // size of a rest pad
-  var RING_EVERY = 30;  // metres between rest rings
-  var FACE = [{ n: [0, 1], t: [1, 0] }, { n: [1, 0], t: [0, -1] }, { n: [0, -1], t: [-1, 0] }, { n: [-1, 0], t: [0, 1] }];
+  var CELL = 34, SLAB = 3;
+  var TIERS = [
+    { cols: 3, rows: 3, drop: 2, beacons: 3, vaults: 2, rise: [1.2, 3.0], gap: 2.4 },
+    { cols: 4, rows: 3, drop: 2, beacons: 4, vaults: 3, rise: [1.6, 4.0], gap: 2.6 },
+    { cols: 4, rows: 4, drop: 3, beacons: 5, vaults: 4, rise: [2.0, 5.2], gap: 2.8 }
+  ];
+  var DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]];              // side 0 +x, 1 +z, 2 -x, 3 -z
 
   function rng(seed) {
     var a = seed >>> 0;
     return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   }
-  function pt(f, a, d) { var F = FACE[f & 3]; return [F.n[0] * (C + d) + F.t[0] * a, F.n[1] * (C + d) + F.t[1] * a]; }
-  function box(f, a0, a1, d0, d1, y0, y1, c, extra) {
-    var p = pt(f, a0, d0), q = pt(f, a1, d1);
-    var s = { x0: Math.min(p[0], q[0]), x1: Math.max(p[0], q[0]), z0: Math.min(p[1], q[1]), z1: Math.max(p[1], q[1]), y0: y0, y1: y1, c: c };
-    if (extra) for (var k in extra) s[k] = extra[k];
-    return s;
-  }
 
-  function Tower(seed) {
-    var R = rng(seed);
+  function Isles(seed, tier) {
+    var R = rng(seed), P = TIERS[Math.max(0, Math.min(TIERS.length - 1, tier | 0))];
     function r(a, b) { return a + (b - a) * R(); }
-    var T = {
-      seed: seed, C: C, PD: PD, RING_EVERY: RING_EVERY,
-      solids: [
-        { x0: -C, x1: C, z0: -C, z1: C, y0: -60, y1: 1e6, c: 'core' },
-        { x0: -60, x1: 60, z0: -60, z1: 60, y0: -60, y1: 0, c: 'ground', base: true }
-      ],
-      anchors: [], sides: [], top: 0, nextFace: 0, faceTop: [null, null, null, null]
-    };
+    function pick(a) { return a[Math.floor(R() * a.length)]; }
+    var T = { seed: seed, tier: tier | 0, solids: [], shards: [], decor: [], isles: [], bridges: [], beacons: [], vaults: [], chimneys: [], springs: [], gate: null, anchors: [] };
 
-    function genSide() {
-      var i = T.sides.length, f = T.nextFace, prev = T.sides[i - 1], lower = T.faceTop[f], h0 = prev ? prev.hEnd : 0;
-      var side = { i: i, f: f, ring: 0, segs: [], solids: [], shards: [], way: [], y0: h0, hEnd: h0, reserve: null, mesh: null };
-      var nextRing = (Math.floor(h0 / RING_EVERY + 1e-6) + 1) * RING_EVERY;
-      function plat(a0, a1, h, cls, d0, d1, extra) {
-        var s = box(f, a0, a1, d0 == null ? 0 : d0, d1 == null ? PD : d1, extra && extra.y0 != null ? extra.y0 : h - 0.7, h, cls || 'plat');
-        side.solids.push(s); side.segs.push({ a0: a0, a1: a1, h: h, cls: cls || 'plat', y0: s.y0 }); side.way.push(s); return s;
-      }
-      function shard(a, d, y) { var p = pt(f, a, d); side.shards.push({ x: p[0], y: y, z: p[1], taken: false }); }
-
-      var a = -C, h = h0, sum = 0, diff = Math.min(1, h0 / 150), special = false, lastGapShard = true;
-      var approach = h0 >= nextRing - 7;
-      function rise(lo, hi, cap) { var v = r(lo, hi); if (sum + v > (cap || 5.0)) v = Math.max(0.15, (cap || 5.0) - sum); sum += v; return v; }
-      function gapShard(a0, a1, hA, hB) { if (a1 - a0 > 1.1 && R() < 0.7) shard((a0 + a1) / 2, PD / 2, Math.max(hA, hB) + 1.2); }
-
-      if (approach) {                                         // three even steps up to a big rest pad on the corner
-        var st = (nextRing - h0) / 4;
-        for (var k = 0; k < 3; k++) { var g0 = r(1.3, 1.8), L0 = 2.2; gapShard(a, a + g0, h, h + st); h += st; plat(a + g0, a + g0 + L0, h); a += g0 + L0; }
-        side.segs[side.segs.length - 1].a1 = C - 1.5; side.solids[side.solids.length - 1] = box(f, a - L0, C - 1.5, 0, PD, h - 0.7, h, 'plat'); side.way[side.way.length - 1] = side.solids[side.solids.length - 1];
-        h = nextRing; var rp = plat(C, C + RW, h, 'ring', 0, RW); rp.ringNo = Math.round(h / RING_EVERY); side.ring = rp.ringNo; side.hEnd = h;
-        finish(side); return;
-      }
-
-      var res = lower && lower.reserve ? lower.reserve : null, g, L, v, s, pA;
-      if (res) {                                              // the top of a wall-kick chimney started one lap below
-        g = r(1.2, 1.5); pA = h; h += rise(0.4, 1.0);
-        gapShard(a, a + g, pA, h); plat(-C + g, res.gs, h); var hA = h;
-        h += rise(-0.2, 0.7); var be = Math.min(res.ge + r(2.4, 3.2), C - 1.3); plat(res.ge, be, h);
-        var yb = res.h + 1.9;
-        if (Math.min(hA, h) - yb >= 4) {
-          side.solids.push(box(f, res.gs - 0.8, res.gs, 0, PD, yb, hA, 'fin'));
-          side.solids.push(box(f, res.ge, res.ge + 0.8, 0, PD, yb, h, 'fin'));
-          for (var q = 1; q <= 3; q++) shard((res.gs + res.ge) / 2, PD / 2, yb + (Math.min(hA, h) - yb) * q / 3.4);
-          side.chimney = { a: (res.gs + res.ge) / 2, yb: yb, top: Math.min(hA, h) };
-        }
-        a = be;
-      } else if (i >= 1 && R() < 0.15) {                       // a long ledge that the next lap will hang a chimney over
-        g = r(1.3, 1.8); pA = h; h += rise(0.3, 1.0); gapShard(a, a + g, pA, h);
-        plat(-C + g, -C + g + 6.4, h); var c = -C + g + 3.2;
-        side.reserve = { gs: c - 1.5, ge: c + 1.5, h: h }; a = -C + g + 6.4;
-      }
-
-      while (true) {
-        var roll = R(), kind = 'plat';
-        if (!special && i > 1) { if (roll < 0.12 + 0.05 * diff) kind = 'high'; else if (roll < 0.36 + 0.06 * diff) kind = 'spring'; else if (roll < 0.52 + 0.12 * diff) kind = 'pillars'; }
-        var last = side.segs[side.segs.length - 1];
-        if (kind === 'spring' && !(last && last.a1 - last.a0 >= 2.6 && last.cls === 'plat')) kind = 'plat';
-        if (kind === 'high' && !last) kind = 'plat';
-        if (kind === 'plat') {
-          g = r(1.3, 2.2 + 0.9 * diff); L = r(2.4, 4.2 - 1.0 * diff);
-          if (a + g + L > C - 1.2) break;
-          pA = h; h += (side.segs.length && R() < 0.12) ? -r(0, 0.4) : rise(0.3, 1.2); gapShard(a, a + g, pA, h); plat(a + g, a + g + L, h); a += g + L;
-        } else if (kind === 'high') {                         // a tall step: jump, catch the lip, pull up
-          g = r(0, 0.4); L = r(2.6, 3.4);
-          if (a + g + L > C - 1.2) break;
-          pA = h; h += rise(2.7, 3.2, 5.2); plat(a + g, a + g + L, h, 'plat', null, null, { y0: pA - 0.7 }); a += g + L; special = true;
-        } else if (kind === 'spring') {                       // a spring pad at the end of the last ledge
-          g = r(2.2, 2.6); L = r(2.6, 3.2);
-          if (a + g + L > C - 1.2) { kind = 'plat'; continue; }
-          side.solids.push(box(f, last.a1 - 2.0, last.a1 - 0.7, PD / 2 - 0.8, PD / 2 + 0.8, last.h, last.h + 0.22, 'spring', { spring: true, push: FACE[f].t }));
-          side.way.push({ spring: true, s: side.solids[side.solids.length - 1] });
-          v = rise(3.6, 4.3, 5.2); shard(a - 0.4, PD / 2, h + 3.4); shard(a + g * 0.7, PD / 2, h + 5.4);
-          h += v; plat(a + g, a + g + L, h); a += g + L; special = true;
-        } else {                                              // two or three small pads set off the wall
-          var n = R() < 0.5 ? 2 : 3;
-          if (a + n * 3.4 > C - 1.2) { n = 2; if (a + n * 3.4 > C - 1.2) break; }
-          for (var m = 0; m < n; m++) { g = r(1.3, 1.9); pA = h; h += rise(0.3, 0.8); gapShard(a, a + g, pA, h); plat(a + g, a + g + 1.8, h, 'pad', 0.7, 2.5); a += g + 1.8; }
-        }
-      }
-      // close the side: stretch the last ledge so the hop to the corner pad is a comfortable one
-      var lastSeg = side.segs[side.segs.length - 1], gF = r(1.3, 2.2);
-      if (lastSeg && lastSeg.cls !== 'pad' && C - a > gF) {
-        lastSeg.a1 = C - gF; var idx = side.solids.indexOf(side.way[side.way.length - 1]);
-        var ns = box(f, lastSeg.a0, lastSeg.a1, 0, PD, lastSeg.y0, lastSeg.h, 'plat'); side.solids[idx] = ns; side.way[side.way.length - 1] = ns; a = lastSeg.a1;
-      } else if (C - a > 2.6) { pA = h; h += rise(0.2, 0.8); L = C - a - 1.3 - 1.4; plat(a + 1.3, a + 1.3 + Math.max(1.6, L), h); a = a + 1.3 + Math.max(1.6, L); }
-      pA = h; v = Math.min(1.7, Math.max(r(0.3, 1.0), 2.4 - sum)); sum += v; h += v; gapShard(a, C, pA, h); plat(C, C + PD, h, 'plat');
-      side.hEnd = h;
-
-      // an island off the wall with a few shards, for anyone with reach to spare
-      if (R() < 0.5) {
-        var cand = side.segs.filter(function (sg) { return sg.cls === 'plat' && sg.a1 - sg.a0 >= 2.4 && sg.a1 <= C; });
-        if (cand.length) {
-          var sg = cand[Math.floor(R() * cand.length)], ca = (sg.a0 + sg.a1) / 2, far = R() < 0.35 + 0.3 * diff, d0 = far ? 6.6 : 5.0, hi = sg.h + r(-0.3, 0.9);
-          side.solids.push(box(f, ca - 1.3, ca + 1.3, d0, d0 + 2.4, hi - 0.7, hi, 'isle'));
-          for (var e = 0; e < 3; e++) shard(ca - 0.7 + e * 0.7, d0 + 1.2, hi + 1.1);
-          if (far) shard(ca, (PD + d0) / 2, hi + 2.0);
-        }
-      }
-      finish(side);
+    function solid(x0, x1, z0, z1, y0, y1, c, extra) {
+      var s = { x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1), y0: y0, y1: y1, c: c };
+      if (extra) for (var k in extra) s[k] = extra[k];
+      T.solids.push(s); return s;
     }
-    function finish(side) {
-      for (var j = 0; j < side.solids.length; j++) T.solids.push(side.solids[j]);
-      side.y1 = side.hEnd; T.sides.push(side); T.top = side.hEnd; T.faceTop[side.f] = side; T.nextFace = (side.f + 1) & 3;
-    }
+    function shard(x, y, z) { T.shards.push({ x: x, y: y, z: z, taken: false }); }
+    function decor(k, x, y, z, rot, o) { var d = { k: k, x: x, y: y, z: z, rot: rot || 0 }; if (o) for (var q in o) d[q] = o[q]; T.decor.push(d); return d; }
 
-    T.gen = function (untilY) { var made = []; while (T.top < untilY) { genSide(); made.push(T.sides[T.sides.length - 1]); } return made; };
-    T.cull = function (belowY) {                              // forget what the tide has swallowed
-      var gone = [];
-      for (var i = 0; i < T.sides.length; i++) { var sd = T.sides[i]; if (!sd.gone && sd.hEnd < belowY) { sd.gone = true; gone.push(sd); } }
-      if (gone.length) T.solids = T.solids.filter(function (s) { return s.base || s.c === 'core' || s.y1 >= belowY; });
-      return gone;
-    };
-    T.start = function () { var p = pt(0, -C - 1.6, PD / 2); return { x: p[0], y: 0.05, z: p[1], yaw: Math.PI / 2 }; };
+    /* ---- which cells hold an island ---- */
+    var cols = P.cols, rows = P.rows, grid = [], c, w, i, j;
+    for (c = 0; c < cols * rows; c++) grid.push(true);
+    var hubC = Math.floor(r(cols > 3 ? 1 : 1, cols > 3 ? 3 : 2)), hubR = Math.floor(r(rows > 3 ? 1 : 1, rows > 3 ? 3 : 2)), hubI = hubR * cols + hubC;
+    function connected() {
+      var seen = {}, q = [hubI], n = 0; seen[hubI] = 1;
+      while (q.length) { var k = q.pop(), kc = k % cols, kr = (k - kc) / cols; n++; for (var d = 0; d < 4; d++) { var nc = kc + DIRS[d][0], nr = kr + DIRS[d][1], ni = nr * cols + nc; if (nc < 0 || nr < 0 || nc >= cols || nr >= rows || !grid[ni] || seen[ni]) continue; seen[ni] = 1; q.push(ni); } }
+      var tot = 0; for (var g = 0; g < grid.length; g++) if (grid[g]) tot++;
+      return n === tot;
+    }
+    for (var tries = 0, dropped = 0; tries < 30 && dropped < P.drop; tries++) { var k0 = Math.floor(R() * grid.length); if (k0 === hubI || !grid[k0]) continue; grid[k0] = false; if (connected()) dropped++; else grid[k0] = true; }
+
+    var at = {};
+    for (c = 0; c < grid.length; c++) {
+      if (!grid[c]) continue;
+      var gc = c % cols, gr = (c - gc) / cols, hub = c === hubI;
+      var isle = { i: T.isles.length, cell: c, gc: gc, gr: gr, hub: hub, cx: (gc - hubC) * CELL + (hub ? 0 : r(-3, 3)), cz: (gr - hubR) * CELL + (hub ? 0 : r(-3, 3)), hw: hub ? 9.5 : r(7.2, 10), hd: hub ? 9.5 : r(7.2, 10), h: 0, depth: 0, par: null, mouth: [null, null, null, null], kind: hub ? 'gate' : 'ruin', rects: [], nb: [null, null, null, null] };
+      T.isles.push(isle); at[c] = isle;
+    }
+    T.isles.forEach(function (a) { for (var d = 0; d < 4; d++) { var nc = a.gc + DIRS[d][0], nr = a.gr + DIRS[d][1]; if (nc >= 0 && nr >= 0 && nc < cols && nr < rows) a.nb[d] = at[nr * cols + nc] || null; } });
+
+    /* ---- a random spanning tree from the hub; islands rise as they get further out, so the way home is downhill ---- */
+    var hubIsle = at[hubI], inTree = {}, frontier = [], edges = [];
+    inTree[hubIsle.i] = 1;
+    function push(a) { for (var d = 0; d < 4; d++) { var b = a.nb[d]; if (b && !inTree[b.i]) frontier.push({ a: a, b: b, d: d }); } }
+    push(hubIsle);
+    while (frontier.length) {
+      var fi = Math.floor(R() * frontier.length), e = frontier.splice(fi, 1)[0];
+      if (inTree[e.b.i]) continue;
+      inTree[e.b.i] = 1; e.b.par = e.a; e.b.depth = e.a.depth + 1;
+      e.b.h = e.a.h + (e.a.depth > 0 && R() < 0.18 ? -r(0.4, 1.6) : r(P.rise[0], P.rise[1]));
+      edges.push(e); push(e.b);
+    }
+    T.isles.forEach(function (a) { for (var d = 0; d < 2; d++) { var b = a.nb[d]; if (!b || b.par === a || a.par === b) continue; if (Math.abs(a.h - b.h) <= 6.5 && R() < 0.6) edges.push({ a: a, b: b, d: d }); } });
+
+    /* ---- island slabs ---- */
+    T.isles.forEach(function (a) {
+      a.base = solid(a.cx - a.hw, a.cx + a.hw, a.cz - a.hd, a.cz + a.hd, a.h - SLAB, a.h, 'isle', { isle: a.i });
+      a.rects.push(a.base);
+    });
+
+    /* ---- bridges ---- */
+    function bridge(e) {
+      var a = e.a, b = e.b, ax = DIRS[e.d][0] !== 0;         // b lies on side e.d of a
+      var sgn = DIRS[e.d][0] + DIRS[e.d][1];
+      var lo = ax ? Math.max(a.cz - a.hd, b.cz - b.hd) + 2 : Math.max(a.cx - a.hw, b.cx - b.hw) + 2;
+      var hi = ax ? Math.min(a.cz + a.hd, b.cz + b.hd) - 2 : Math.min(a.cx + a.hw, b.cx + b.hw) - 2;
+      var lane = (lo + hi) / 2 + (hi - lo) * r(-0.4, 0.4);
+      a.mouth[e.d] = lane; b.mouth[(e.d + 2) & 3] = lane;
+      var ea = ax ? a.cx + sgn * a.hw : a.cz + sgn * a.hd, eb = ax ? b.cx - sgn * b.hw : b.cz - sgn * b.hd;
+      var len = Math.abs(eb - ea), low = a.h <= b.h ? a : b, high = low === a ? b : a;
+      var u0 = low === a ? ea : eb, dir = low === a ? sgn : -sgn;    // u runs from the low island's edge toward the high one
+      function bx(ua, ub, va, vb, y0, y1, cls, extra) {
+        var p = u0 + dir * ua, q = u0 + dir * ub;
+        return ax ? solid(p, q, lane + va, lane + vb, y0, y1, cls, extra) : solid(lane + va, lane + vb, p, q, y0, y1, cls, extra);
+      }
+      function sh(u, v, y) { var p = u0 + dir * u; if (ax) shard(p, y, lane + v); else shard(lane + v, y, p); }
+      var dh = high.h - low.h, way = [low.base], nHigh = 0, u1 = len, hT = high.h;
+      function fit(L) { for (var n = 0; n < 9; n++) if ((n + 1) * 0.6 + n * 1.9 <= L && L <= (n + 1) * P.gap + n * 3.4) return n; return L < 3.2 ? (L <= P.gap ? 0 : 1) : -1; }
+      var n = fit(u1);
+      while ((n < 0 || hT - low.h > (n + 1) * 0.9) && nHigh < 3 && u1 > 4.5) { nHigh++; u1 -= 2.4; hT -= 2.8; n = fit(u1); }
+      if (n < 0) n = Math.max(1, Math.round((u1 - 2) / 4.3));
+      // pads: n of them, with n+1 gaps
+      var style = R() < 0.4 ? 'pillar' : 'stone';
+      var g = u1, L = 0;
+      if (n) { var gMax = Math.min(P.gap, (u1 - n * 1.9) / (n + 1)), gMin = Math.max(0.6, (u1 - n * 3.4) / (n + 1)); g = gMax <= gMin ? Math.max(0.6, gMax) : r(Math.max(gMin, Math.min(1.7, gMax)), gMax); L = (u1 - (n + 1) * g) / n; }
+      var u = 0, y = low.h, step = (hT - low.h) / (n + 1), pads = [];
+      for (var k = 0; k < n; k++) {
+        var gk = g, Lk = L, wv = r(1.1, 1.5), off = r(-0.6, 0.6);
+        var ny = y + Math.max(-0.9, Math.min(0.95, step + r(-0.3, 0.3)));
+        if (k === n - 1) ny = Math.max(hT - 0.95, Math.min(hT + 0.95, ny));
+        sh(u + gk / 2, off / 2, Math.max(y, ny) + 1.3);
+        var s = bx(u + gk, u + gk + Lk, off - wv, off + wv, style === 'pillar' ? ny - 34 : ny - 0.8, ny, style === 'pillar' ? 'column' : 'pad');
+        pads.push(s); way.push(s); u += gk + Lk; y = ny;
+        if (Lk > 2.6 && R() < 0.5) sh(u - Lk / 2, off, ny + 1.0);
+      }
+      sh((u + u1) / 2, 0, Math.max(y, hT) + 1.3);
+      // tall steps against the high island: each a solid block the height of the one above
+      for (var q = nHigh; q >= 1; q--) { var s2 = bx(len - 2.4 * q, len - 2.4 * (q - 1), -1.7, 1.7, high.h - 2.8 * q - 3.4, high.h - 2.8 * q, 'step'); way.push(s2); }
+      way.push(high.base);
+      T.bridges.push({ a: low.i, b: high.i, way: way, len: len, dh: dh, axis: ax ? 'x' : 'z', lane: lane, style: style, nHigh: nHigh, pads: pads });
+    }
+    edges.forEach(bridge);
+
+    /* ---- what sits on each island ---- */
+    var others = T.isles.filter(function (a) { return !a.hub; }); others.forEach(function (a) { a.key = a.depth + R() * 0.9; }); others.sort(function (p, q) { return q.key - p.key; });
+    var nB = Math.min(P.beacons, Math.max(1, others.length - 1)), nV = Math.min(P.vaults, others.length - nB);
+    others.forEach(function (a, n) { a.kind = n < nB ? 'beacon' : n < nB + nV ? 'vault' : 'ruin'; });
+    function frame(a, rot) {
+      var cs = [1, 0, -1, 0][rot & 3], sn = [0, 1, 0, -1][rot & 3];
+      return {
+        pt: function (lx, lz) { return [a.cx + lx * cs - lz * sn, a.cz + lx * sn + lz * cs]; },
+        box: function (x0, x1, z0, z1, y0, y1, cls, extra) { var p = this.pt(x0, z0), q = this.pt(x1, z1); return solid(p[0], q[0], p[1], q[1], a.h + y0, a.h + y1, cls, extra); },
+        shard: function (lx, y, lz) { var p = this.pt(lx, lz); shard(p[0], a.h + y, p[1]); },
+        decor: function (k, lx, y, lz, dr, o) { var p = this.pt(lx, lz); return decor(k, p[0], a.h + y, p[1], (rot + (dr || 0)) & 3, o); }
+      };
+    }
+    function freeSide(a) { var out = []; for (var d = 0; d < 4; d++) if (a.mouth[d] == null && !a.nb[d]) out.push(d); return out; }
+
+    var vaultKinds = ['chimney', 'pillar', 'islet', 'chimney', 'islet', 'pillar'], vk = Math.floor(R() * 3);
+    T.isles.forEach(function (a) {
+      var rot = Math.floor(R() * 4), F = frame(a, rot), top, p, q, k;
+      a.reserved = [false, false, false, false];
+      if (a.kind === 'gate') {
+        F.box(-4.2, 4.2, -4.6, -1.4, 0, 0.32, 'dais');
+        F.box(-3.5, -2.3, -3.6, -2.4, 0.32, 5.0, 'pillar'); F.box(2.3, 3.5, -3.6, -2.4, 0.32, 5.0, 'pillar');
+        F.box(-3.9, 3.9, -3.7, -2.3, 5.0, 5.9, 'lintel');
+        p = F.pt(0, -3.0); T.gate = { x: p[0], y: a.h + 0.32, z: p[1], r: 1.7, rot: rot, isle: a.i };
+        p = F.pt(0, 3.2); q = F.pt(0, -3.0); T.spawn = { x: p[0], y: a.h + 0.05, z: p[1], yaw: Math.atan2(q[0] - p[0], q[1] - p[1]) + Math.PI };
+        F.decor('banner', -2.9, 4.6, -2.38, 0); F.decor('banner', 2.9, 4.6, -2.38, 0);
+        F.decor('brazier', -5.4, 0, -0.6, 0); F.decor('brazier', 5.4, 0, -0.6, 0);
+        for (k = 0; k < 8; k++) { var an = k / 8 * 6.283; F.shard(Math.cos(an) * 6.3, 1.1, 1.5 + Math.sin(an) * 4.2); }
+      } else if (a.kind === 'beacon') {
+        if (R() < 0.5 && Math.min(a.hw, a.hd) > 7.6) {       // a stepped tower: three pulls up
+          F.box(-2, 2, -2, 2, 0, 8.1, 'tower'); F.box(2, 4.3, -2, 2, 0, 2.7, 'block'); F.box(-2, 4.3, 2, 4.3, 0, 5.4, 'block');
+          F.shard(3.1, 3.8, 0); F.shard(0, 6.5, 3.1); top = 8.1; a.sub = 'tower';
+          F.decor('banner', 0, 7.2, -2.02, 2); F.decor('banner', -2.02, 7.2, 0, 3);
+        } else {                                              // a stepped dais
+          F.box(-3.8, 3.8, -3.8, 3.8, 0, 1.1, 'block'); F.box(-2.6, 2.6, -2.6, 2.6, 1.1, 2.2, 'block'); F.box(-1.4, 1.4, -1.4, 1.4, 2.2, 3.3, 'block');
+          for (k = 0; k < 4; k++) { var sx = k & 1 ? 1 : -1, sz = k & 2 ? 1 : -1; F.box(sx * 3.2 - 0.5, sx * 3.2 + 0.5, sz * 3.2 - 0.5, sz * 3.2 + 0.5, 1.1, 4.3, 'pillar'); F.shard(sx * 3.2, 5.4, sz * 3.2); }
+          top = 3.3; a.sub = 'dais';
+        }
+        p = F.pt(0, 0); T.beacons.push({ x: p[0], y: a.h + top, z: p[1], r: 1.9, lit: false, isle: a.i });
+      } else if (a.kind === 'vault') {
+        var kind = vaultKinds[vk++ % vaultKinds.length], fs = freeSide(a);
+        if (kind === 'islet' && !fs.length) kind = 'pillar';
+        if (kind === 'chimney') {                             // wall kicks between a tower and a fin
+          var Hc = r(6.6, 8.2);
+          F.box(-3.4, 0, -1.7, 1.7, 0, Hc, 'tower'); F.box(3.0, 3.8, -1.7, 1.7, 0, Hc + 0.5, 'fin');
+          for (k = 1; k <= 3; k++) F.shard(1.5, Hc * k / 3.4, 0);
+          p = F.pt(-1.9, 0); q = F.pt(1.5, 0);
+          T.vaults.push({ x: p[0], y: a.h + Hc, z: p[1], kind: kind, open: false, isle: a.i, rot: rot });
+          T.chimneys.push({ x: q[0], z: q[1], y: a.h, top: a.h + Hc, ux: F.pt(1, 0)[0] - F.pt(0, 0)[0], uz: F.pt(1, 0)[1] - F.pt(0, 0)[1] });
+        } else if (kind === 'pillar') {                       // too tall for a plain jump and grab
+          F.box(-1.4, 1.4, -1.4, 1.4, 0, 5.2, 'tower');
+          F.box(-4.6, -3.6, -4.6, -3.6, 0, 2.6, 'pillar'); F.box(3.6, 4.6, 3.6, 4.6, 0, 1.5, 'pillar');
+          F.shard(-4.1, 3.7, -4.1); F.shard(0, 3.2, 2.4); F.shard(0, 3.2, -2.4);
+          p = F.pt(0, 0); T.vaults.push({ x: p[0], y: a.h + 5.2, z: p[1], kind: kind, open: false, isle: a.i, rot: rot });
+        } else {                                              // an islet across a gap too wide for a plain jump
+          var d = pick(fs), G = 7.2, hx = DIRS[d][0], hz = DIRS[d][1], ex = a.cx + hx * a.hw, ez = a.cz + hz * a.hd, hI = a.h - 0.4;
+          a.reserved[d] = true;
+          var ix = ex + hx * (G + 2.3), iz = ez + hz * (G + 2.3);
+          solid(ix - 2.3, ix + 2.3, iz - 2.3, iz + 2.3, hI - 2.2, hI, 'islet', { islet: true });
+          for (k = 1; k <= 3; k++) shard(ex + hx * G * k / 4, a.h + 1.6 + (k === 2 ? 0.5 : 0), ez + hz * G * k / 4);
+          T.vaults.push({ x: ix + hx * 0.6, y: hI, z: iz + hz * 0.6, kind: kind, open: false, isle: a.i, rot: (d + 1) & 3 });
+          // something to look at on the island itself
+          F.box(-2.2, -1.2, -2.2, -1.2, 0, 3.1, 'pillar'); F.box(1.2, 2.2, -2.2, -1.2, 0, 3.1, 'pillar'); F.box(-2.5, 2.5, -2.3, -1.1, 3.1, 3.9, 'lintel');
+          F.shard(0, 5.0, -1.7);
+        }
+      } else {
+        var kindR = pick(['colonnade', 'spring', 'walls']);
+        a.sub = kindR;
+        if (kindR === 'colonnade') {
+          for (k = -1; k <= 1; k++) { F.box(k * 3.4 - 0.55, k * 3.4 + 0.55, -2.6, -1.5, 0, 3.2, 'pillar'); F.box(k * 3.4 - 0.55, k * 3.4 + 0.55, 1.5, 2.6, 0, k === 1 ? 1.4 : 3.2, 'pillar'); F.shard(k * 3.4, 4.3, -2.05); }
+          F.box(-4.1, 0.7, -2.7, -1.4, 3.2, 4.0, 'lintel'); F.shard(-1.7, 5.1, -2.05); F.shard(-3.4, 5.1, -2.05); F.shard(0, 5.1, -2.05);
+        } else if (kindR === 'spring') {
+          var sp = F.box(-0.8, 0.8, -0.8, 0.8, 0, 0.24, 'spring', { spring: true }); T.springs.push(sp);
+          F.box(2.6, 5.0, -1.2, 1.2, 5.2, 6.0, 'pad'); F.box(-5.0, -2.6, -1.2, 1.2, 6.6, 7.4, 'pad');
+          for (k = 0; k < 3; k++) { F.shard(0, 3 + k * 1.8, 0); F.shard(3.8, 7.1, -0.7 + k * 0.7); F.shard(-3.8, 8.5, -0.7 + k * 0.7); }
+        } else {
+          F.box(-4.2, 0.6, -3.4, -2.6, 0, 3.0, 'wall'); F.box(-4.2, -3.4, -2.6, 2.2, 0, 2.1, 'wall'); F.box(2.4, 3.6, 0.8, 2.0, 0, 3.9, 'pillar');
+          for (k = 0; k < 4; k++) F.shard(-3.6 + k * 1.3, 4.1, -3.0);
+          F.shard(3.0, 5.0, 1.4); F.shard(-3.8, 3.2, 0); F.shard(-3.8, 3.2, 1.4);
+        }
+      }
+      a.rot = rot;
+    });
+
+    /* ---- lobes on free corners, so islands are not plain rectangles; and loose dressing ---- */
+    T.isles.forEach(function (a) {
+      for (var k = 0; k < 4; k++) {
+        if (R() < 0.3) continue;
+        var sx = k & 1 ? 1 : -1, sz = k & 2 ? 1 : -1, dX = sx > 0 ? 0 : 2, dZ = sz > 0 ? 1 : 3;
+        if (a.reserved[dX] || a.reserved[dZ]) continue;
+        var hs = r(2.6, 4.2), ox = r(0.4, 2.2), oz = r(0.4, 2.2), x = a.cx + sx * (a.hw + ox - hs * 0.3), z = a.cz + sz * (a.hd + oz - hs * 0.3);
+        if (a.mouth[dX] != null && Math.abs(a.mouth[dX] - z) < hs + 3) continue;
+        if (a.mouth[dZ] != null && Math.abs(a.mouth[dZ] - x) < hs + 3) continue;
+        a.rects.push(solid(x - hs, x + hs, z - hs, z + hs, a.h - SLAB, a.h, 'isle', { isle: a.i, lobe: true }));
+        if (R() < 0.6) decor(pick(['rubble', 'urn', 'crates', 'candles']), x + sx * hs * 0.3, a.h, z + sz * hs * 0.3, Math.floor(R() * 4));
+        if (R() < 0.5) shard(x + sx * (hs - 1), a.h + 1.1, z + sz * (hs - 1));
+      }
+      // paving stones and weeds around the rim, clear of the middle
+      for (k = 0; k < 7; k++) { var px = r(-a.hw + 1.4, a.hw - 1.4), pz = r(-a.hd + 1.4, a.hd - 1.4); if (Math.abs(px) < 5.4 && Math.abs(pz) < 5.4) continue; decor(pick(['tile', 'tileBroken', 'weeds', 'weeds']), a.cx + px, a.h, a.cz + pz, Math.floor(R() * 4)); }
+    });
+
+    var minH = 1e9, maxH = -1e9; T.isles.forEach(function (a) { minH = Math.min(minH, a.h); maxH = Math.max(maxH, a.h); });
+    T.minH = minH; T.maxH = maxH; T.seaY = minH - 16; T.killY = minH - 13; T.hub = hubIsle.i;
+    T.start = function () { return T.spawn; };
+    T.isleAt = function (x, z) { var best = null, bd = 1e9; for (var n = 0; n < T.isles.length; n++) { var a = T.isles[n], d = Math.max(Math.abs(x - a.cx) - a.hw, Math.abs(z - a.cz) - a.hd); if (d < bd) { bd = d; best = a; } } return best; };
     return T;
   }
 
-  var api = { Tower: Tower, pt: pt, C: C, PD: PD, RW: RW, RING_EVERY: RING_EVERY, FACE: FACE };
+  var api = { Isles: Isles, TIERS: TIERS, CELL: CELL, SLAB: SLAB };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.World = api;
 })(typeof window !== 'undefined' ? window : this);
