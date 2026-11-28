@@ -20,7 +20,7 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - run: mkdir _site && cp -r index.html sw.js manifest.webmanifest icon.svg icon-*.png js vendor _site/
+      - run: mkdir _site && cp -r index.html sw.js offline.js manifest.webmanifest icon.svg icon-*.png js vendor assets _site/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
@@ -34,5 +34,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node tests/bot.js 200 240
-      - run: node tests/chim.js
+      - run: node tests/bot.js 120
+      - run: node tests/gacha.js

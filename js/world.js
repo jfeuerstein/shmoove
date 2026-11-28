@@ -122,7 +122,7 @@
     function frame(a, rot) {
       var cs = [1, 0, -1, 0][rot & 3], sn = [0, 1, 0, -1][rot & 3];
       return {
-        pt: function (lx, lz) { return [a.cx + lx * cs - lz * sn, a.cz + lx * sn + lz * cs]; },
+        pt: function (lx, lz) { return [a.cx + lx * cs + lz * sn, a.cz - lx * sn + lz * cs]; },   // the same turn as a three.js rotation.y of rot quarter turns
         box: function (x0, x1, z0, z1, y0, y1, cls, extra) { var p = this.pt(x0, z0), q = this.pt(x1, z1); return solid(p[0], q[0], p[1], q[1], a.h + y0, a.h + y1, cls, extra); },
         shard: function (lx, y, lz) { var p = this.pt(lx, lz); shard(p[0], a.h + y, p[1]); },
         decor: function (k, lx, y, lz, dr, o) { var p = this.pt(lx, lz); return decor(k, p[0], a.h + y, p[1], (rot + (dr || 0)) & 3, o); }
@@ -139,15 +139,15 @@
         F.box(-3.5, -2.3, -3.6, -2.4, 0.32, 5.0, 'pillar'); F.box(2.3, 3.5, -3.6, -2.4, 0.32, 5.0, 'pillar');
         F.box(-3.9, 3.9, -3.7, -2.3, 5.0, 5.9, 'lintel');
         p = F.pt(0, -3.0); T.gate = { x: p[0], y: a.h + 0.32, z: p[1], r: 1.7, rot: rot, isle: a.i };
-        p = F.pt(0, 3.2); q = F.pt(0, -3.0); T.spawn = { x: p[0], y: a.h + 0.05, z: p[1], yaw: Math.atan2(q[0] - p[0], q[1] - p[1]) + Math.PI };
-        F.decor('banner', -2.9, 4.6, -2.38, 0); F.decor('banner', 2.9, 4.6, -2.38, 0);
+        p = F.pt(0, 3.2); q = F.pt(0, -3.0); T.spawn = { x: p[0], y: a.h + 0.05, z: p[1], yaw: Math.atan2(p[0] - q[0], p[1] - q[1]) };
+        F.decor('banner', -2.9, 4.7, -2.67, 0); F.decor('banner', 2.9, 4.7, -2.67, 0);
         F.decor('brazier', -5.4, 0, -0.6, 0); F.decor('brazier', 5.4, 0, -0.6, 0);
         for (k = 0; k < 8; k++) { var an = k / 8 * 6.283; F.shard(Math.cos(an) * 6.3, 1.1, 1.5 + Math.sin(an) * 4.2); }
       } else if (a.kind === 'beacon') {
         if (R() < 0.5 && Math.min(a.hw, a.hd) > 7.6) {       // a stepped tower: three pulls up
           F.box(-2, 2, -2, 2, 0, 8.1, 'tower'); F.box(2, 4.3, -2, 2, 0, 2.7, 'block'); F.box(-2, 4.3, 2, 4.3, 0, 5.4, 'block');
           F.shard(3.1, 3.8, 0); F.shard(0, 6.5, 3.1); top = 8.1; a.sub = 'tower';
-          F.decor('banner', 0, 7.2, -2.02, 2); F.decor('banner', -2.02, 7.2, 0, 3);
+          F.decor('banner', 0, 7.4, -1.73, 2); F.decor('banner', -1.73, 7.4, 0, 3);
         } else {                                              // a stepped dais
           F.box(-3.8, 3.8, -3.8, 3.8, 0, 1.1, 'block'); F.box(-2.6, 2.6, -2.6, 2.6, 1.1, 2.2, 'block'); F.box(-1.4, 1.4, -1.4, 1.4, 2.2, 3.3, 'block');
           for (k = 0; k < 4; k++) { var sx = k & 1 ? 1 : -1, sz = k & 2 ? 1 : -1; F.box(sx * 3.2 - 0.5, sx * 3.2 + 0.5, sz * 3.2 - 0.5, sz * 3.2 + 0.5, 1.1, 4.3, 'pillar'); F.shard(sx * 3.2, 5.4, sz * 3.2); }
@@ -209,7 +209,7 @@
         if (a.mouth[dX] != null && Math.abs(a.mouth[dX] - z) < hs + 3) continue;
         if (a.mouth[dZ] != null && Math.abs(a.mouth[dZ] - x) < hs + 3) continue;
         a.rects.push(solid(x - hs, x + hs, z - hs, z + hs, a.h - SLAB, a.h, 'isle', { isle: a.i, lobe: true }));
-        if (R() < 0.6) decor(pick(['rubble', 'urn', 'crates', 'candles']), x + sx * hs * 0.3, a.h, z + sz * hs * 0.3, Math.floor(R() * 4));
+        if (R() < 0.6) { var dk = pick(['rubble', 'urn', 'crates', 'candles']), dx = x + sx * hs * 0.3, dz = z + sz * hs * 0.3; decor(dk, dx, a.h, dz, Math.floor(R() * 4)); if (dk === 'urn' || dk === 'crates') solid(dx - 0.37, dx + 0.37, dz - 0.37, dz + 0.37, a.h, a.h + 0.75, 'prop'); }
         if (R() < 0.5) shard(x + sx * (hs - 1), a.h + 1.1, z + sz * (hs - 1));
       }
       // paving stones and weeds around the rim, clear of the middle
