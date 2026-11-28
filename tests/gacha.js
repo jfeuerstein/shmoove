@@ -10,6 +10,8 @@ console.log('pulls', N, '5-star', (cnt[5] / N * 100).toFixed(2) + '%', '4-star',
 ok(worst5 <= D.HARD_PITY, 'hard pity holds'); ok(worst4 <= 10, '4-star within ten'); ok(cnt[5] / N > 0.03 && cnt[5] / N < 0.06, '5-star rate in range');
 ok(Object.keys(s.climbers).length === D.CLIMBERS.length, 'every climber can be pulled'); ok(Object.keys(s.relics).length === D.RELICS.length, 'every relic can be pulled');
 D.CLIMBERS.forEach(c => ok(s.climbers[c.id].stars <= D.MAX_STARS, 'stars capped')); D.RELICS.forEach(r => ok(s.relics[r.id].lv <= D.MAX_RELIC, 'relic level capped'));
+// the first star ever called is a four-star climber
+for (let i = 0; i < 40; i++) { const f = D.fresh(); const o = D.pull(f, 1, rng(100 + i))[0]; ok(o.rarity === 4 && o.type === 'climber' && o.isNew, 'first call is a new four-star climber'); }
 // cannot pull without stardust; a single costs COST
 const p = D.fresh(); p.dust = 99; ok(D.pull(p, 1, rnd) === null && p.dust === 99, 'no pull without stardust'); p.dust = 100; ok(D.pull(p, 1, rnd).length === 1 && p.dust <= 250, 'one pull costs 100');
 // every kit builds a sane controller config, and every climber's signature moves are on

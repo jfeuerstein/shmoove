@@ -105,9 +105,9 @@
   RELICS.forEach(function (r) { r.type = 'relic'; byId[r.id] = r; });
 
   var REALMS = [
-    { id: 0, name: 'Dawn Shoals', rank: 1, mul: 1, day: 120, line: 'Nine small islands. A good place to learn to fall.' },
-    { id: 1, name: 'Gilded Reach', rank: 3, mul: 1.4, day: 135, line: 'Wider water, taller ruins, four beacons.' },
-    { id: 2, name: 'Crown of Storms', rank: 6, mul: 1.9, day: 150, line: 'Sixteen cells of sky. Five beacons. Bring a friend with wings.' }
+    { id: 0, name: 'Dawn Shoals', rank: 1, mul: 1, day: 150, line: 'Nine small islands. A good place to learn to fall.' },
+    { id: 1, name: 'Gilded Reach', rank: 3, mul: 1.4, day: 160, line: 'Wider water, taller ruins, four beacons.' },
+    { id: 2, name: 'Crown of Storms', rank: 6, mul: 1.9, day: 170, line: 'Sixteen cells of sky. Five beacons. Bring a friend with wings.' }
   ];
 
   var COST = 100, MAX_STARS = 5, MAX_RELIC = 5, MAX_LEVEL = 10, SLOTS = 3, HARD_PITY = 50, SOFT_PITY = 36;
@@ -174,6 +174,10 @@
   function pool(rarity) { return CLIMBERS.concat(RELICS).filter(function (x) { return x.rarity === rarity && x.id !== 'pip'; }); }
   function rollOne(save, rnd, feat, force4) {
     var r5 = rate5(save.pity5), x = rnd(), rarity = x < r5 ? 5 : (x < r5 + 0.13 || save.pity4 + 1 >= 10 || force4) ? 4 : 3, item;
+    if (save.pulls === 0) {                                    // the very first star is always a new companion
+      save.pulls++; save.pity5++; save.pity4 = 0;
+      return grant(save, pick(pool(4).filter(function (q) { return q.type === 'climber'; }), rnd));
+    }
     if (rarity === 5) { save.pity5 = 0; save.pity4 = 0; item = (feat && rnd() < 0.5) ? feat : pick(pool(5), rnd); }
     else if (rarity === 4) { save.pity5++; save.pity4 = 0; var p4 = pool(4), cl = p4.filter(function (q) { return q.type === 'climber'; }), re = p4.filter(function (q) { return q.type === 'relic'; }); item = pick(rnd() < 0.5 ? cl : re, rnd); }
     else { save.pity5++; save.pity4++; item = pick(pool(3), rnd); }

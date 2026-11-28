@@ -223,7 +223,7 @@
     var i, o, dx2, dz2, dy2;
     for (i = 0; i < T.beacons.length; i++) {
       o = T.beacons[i]; if (o.lit) continue; dx2 = o.x - P.x; dz2 = o.z - P.z; dy2 = o.y - P.y;
-      if (dx2 * dx2 + dz2 * dz2 < o.r * o.r && dy2 > -2.2 && dy2 < 1.2) {
+      if (dx2 * dx2 + dz2 * dz2 < o.r * o.r && dy2 > -2.4 && dy2 < 0.6) {
         o.lit = true; run.beacons++; run.left = Math.min(run.day, run.left + run.R.beaconTime); G.lightBeacon(W, i); Sfx.beacon(); buzz([15, 30, 15]);
         parts.emit(50, o.x, o.y + 1.4, o.z, { color: 0xffb040, speed: 5, life: 1.0, size: 0.7, g: -1.5, up: 0.6 }); $('#h-beacons').children[i] && ($('#h-beacons').children[run.beacons - 1].className = 'lit');
         toast(run.beacons >= T.beacons.length ? 'Every beacon burns' : 'Beacon lit', '+' + Math.round(run.R.beaconTime) + ' s of daylight' + (run.beacons >= T.beacons.length ? '. Go home rich.' : ''), 2.4);
@@ -318,7 +318,7 @@
   function spot() { var g = T.gate, f = front(); return { x: g.x + f[0] * 3.4, y: g.y - 0.32, z: g.z + f[1] * 3.4 }; }   // where a fallen star lands: on the grass before the gate
   Game.cineStart = function () {
     var g = spot(); cine = { look: new THREE.Vector3(g.x, g.y + 14, g.z), want: new THREE.Vector3(g.x, g.y + 16, g.z), rate: 3, dist: 9, wantDist: 9, h: 1.3, wantH: 1.3 };
-    rig.root.visible = false; Game.stage.t = 0.94; Game.stage.shift = 0; setMode('reveal'); Sfx.music('summon');
+    rig.root.visible = false; T.shards.forEach(function (s) { s.taken = true; }); Game.stage.t = 0.94; Game.stage.shift = 0; setMode('reveal'); Sfx.music('summon');
     if (!star) { star = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: G.softTex(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); star.visible = false; scene.add(star); }
   };
   Game.cineStar = function (rarity, quick, onLand) {
@@ -329,21 +329,21 @@
   function clearShown() { if (!shown) return; if (shown.rig) { shown.rig.root.visible = false; if (shown.rig !== rig) scene.remove(shown.rig.root); shown.rig.reset(); } if (shown.obj) scene.remove(shown.obj); if (shown.beam) scene.remove(shown.beam); shown = null; heroLight.intensity = 0; }
   Game.cineShow = function (res) {
     var g = spot(), f = front(), it = D.byId[res.id], yaw = Math.atan2(f[0], f[1]); clearShown(); shown = { t: 0, rarity: res.rarity };
-    if (it.type === 'climber') { var r = G.rig(it.model); r.reset(); scene.add(r.root); r.root.visible = true; r.root.position.set(g.x, g.y, g.z); r.root.rotation.y = yaw; r.name = ''; r.play('cheer', 0.05); shown.rig = r; cine.want.set(g.x, g.y + 1.55, g.z); cine.wantDist = 5.8; cine.wantH = 1.7; }
-    else { var src = G.props[it.prop], o = src.clone(), box = new THREE.Box3().setFromObject(o), c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3()), s = 0.95 / Math.max(sz.x, sz.y, sz.z), hold = new THREE.Group(); o.position.sub(c); hold.add(o); hold.scale.setScalar(s); hold.position.set(g.x, g.y + 1.5, g.z); hold.rotation.y = yaw; scene.add(hold); shown.obj = hold; shown.yaw = yaw; cine.want.set(g.x, g.y + 1.75, g.z); cine.wantDist = 5.2; cine.wantH = 1.8; }
+    if (it.type === 'climber') { var r = G.rig(it.model); r.reset(); scene.add(r.root); r.root.visible = true; r.root.position.set(g.x, g.y, g.z); r.root.rotation.y = yaw; r.name = ''; r.play('cheer', 0.05); shown.rig = r; cine.want.set(g.x, g.y + 0.55, g.z); cine.wantDist = 6.2; cine.wantH = 1.5; }
+    else { var src = G.props[it.prop], o = src.clone(), box = new THREE.Box3().setFromObject(o), c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3()), s = 0.95 / Math.max(sz.x, sz.y, sz.z), hold = new THREE.Group(); o.position.sub(c); hold.add(o); hold.scale.setScalar(s); hold.position.set(g.x, g.y + 1.5, g.z); hold.rotation.y = yaw; scene.add(hold); shown.obj = hold; shown.yaw = yaw; cine.want.set(g.x, g.y + 0.75, g.z); cine.wantDist = 5.4; cine.wantH = 1.6; }
     cine.rate = 5; heroLight.position.set(g.x + f[0] * 3, g.y + 3.2, g.z + f[1] * 3); heroLight.intensity = 1.5; heroLight.color.setHex(res.rarity === 5 ? 0xffe2a0 : res.rarity === 4 ? 0xe2ccff : 0xd8e6ff);
     Sfx.reveal(res.rarity);
   };
-  Game.cineEnd = function () { clearShown(); cine = null; if (star) star.visible = false; goHome(); };
+  Game.cineEnd = function () { clearShown(); cine = null; if (star) star.visible = false; T.shards.forEach(function (s) { s.taken = false; }); goHome(); };
   function cineUpdate(dt) {
     if (!cine) return; var fl = cine.fall;
     if (fl) {
       fl.t += dt; var k = Math.min(1, fl.t / fl.dur), e = k * k, col = k > 0.5 ? RC[fl.rarity] : 0xffffff;
       star.position.lerpVectors(fl.from, fl.to, e); star.position.y += Math.sin(k * Math.PI) * 6; star.quaternion.copy(camera.quaternion); var sc = 5 + (fl.rarity - 3) * 2.5; star.scale.set(sc, sc, sc); star.material.color.setHex(col);
-      parts.emit(fl.rarity === 5 ? 5 : 3, star.position.x, star.position.y, star.position.z, { color: col, speed: 1.4, life: 0.9, size: 0.9 + (fl.rarity - 3) * 0.35, g: 0.6, spread: 0.6 });
+      parts.emit(fl.rarity === 5 ? 5 : 3, star.position.x, star.position.y, star.position.z, { color: col, speed: 1.4, life: 0.9, size: 0.6 + (fl.rarity - 3) * 0.25, g: 0.6, spread: 0.6 });
       cine.want.copy(star.position);
       if (k >= 1) {
-        cine.fall = null; star.visible = false; cam.shake = 0.3 + (fl.rarity - 3) * 0.15; parts.emit(40 + (fl.rarity - 3) * 45, fl.to.x, fl.to.y, fl.to.z, { color: RC[fl.rarity], speed: 6 + (fl.rarity - 3) * 2, life: 1.3, size: 0.9, g: 2.5, up: 0.5 });
+        cine.fall = null; star.visible = false; cam.shake = 0.3 + (fl.rarity - 3) * 0.15; parts.emit(40 + (fl.rarity - 3) * 45, fl.to.x, fl.to.y, fl.to.z, { color: RC[fl.rarity], speed: 6 + (fl.rarity - 3) * 2, life: 1.3, size: 0.55, g: 2.5, up: 0.5 });
         var fe = $('#flash'); fe.style.transition = 'none'; fe.style.background = fl.rarity === 5 ? '#fff3c8' : fl.rarity === 4 ? '#ead9ff' : '#e6f0ff'; fe.style.opacity = fl.rarity === 5 ? 1 : 0.75; void fe.offsetWidth; fe.style.transition = 'opacity ' + (fl.rarity === 5 ? 0.9 : 0.5) + 's'; fe.style.opacity = 0;
         Sfx.starLand(fl.rarity); buzz(fl.rarity === 5 ? [30, 40, 60, 40, 120] : 25); if (fl.onLand) fl.onLand();
       }
@@ -352,7 +352,7 @@
       shown.t += dt;
       if (shown.rig) { shown.rig.idle(dt); if (shown.t > 1.6 && shown.rig.name === 'cheer') shown.rig.play('idle', 0.3); }
       if (shown.obj) { shown.obj.rotation.y = shown.yaw + shown.t * 1.3; shown.obj.position.y = spot().y + 1.5 + Math.sin(shown.t * 2) * 0.08; }
-      if ((frameN & 3) === 0) parts.emit(1, spot().x, spot().y + 0.3, spot().z, { color: RC[shown.rarity], speed: 1.0, life: 1.2, size: 0.4, g: -1.2, spread: 2.4, up: 0.8 });
+      if ((frameN & 3) === 0) parts.emit(1, spot().x, spot().y + 0.3, spot().z, { color: RC[shown.rarity], speed: 1.0, life: 1.2, size: 0.28, g: -1.2, spread: 2.4, up: 0.8 });
     }
   }
 

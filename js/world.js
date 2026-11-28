@@ -141,7 +141,7 @@
         p = F.pt(0, -3.0); T.gate = { x: p[0], y: a.h + 0.32, z: p[1], r: 1.7, rot: rot, isle: a.i };
         p = F.pt(0, 3.2); q = F.pt(0, -3.0); T.spawn = { x: p[0], y: a.h + 0.05, z: p[1], yaw: Math.atan2(p[0] - q[0], p[1] - q[1]) };
         F.decor('banner', -2.9, 4.7, -2.67, 0); F.decor('banner', 2.9, 4.7, -2.67, 0);
-        F.decor('brazier', -5.4, 0, -0.6, 0); F.decor('brazier', 5.4, 0, -0.6, 0);
+        F.decor('brazier', -5.4, 0, -0.6, 0); F.decor('brazier', 5.4, 0, -0.6, 0); F.box(-5.9, -4.9, -1.1, -0.1, 0, 1.0, 'prop'); F.box(4.9, 5.9, -1.1, -0.1, 0, 1.0, 'prop');
         for (k = 0; k < 8; k++) { var an = k / 8 * 6.283; F.shard(Math.cos(an) * 6.3, 1.1, 1.5 + Math.sin(an) * 4.2); }
       } else if (a.kind === 'beacon') {
         if (R() < 0.5 && Math.min(a.hw, a.hd) > 7.6) {       // a stepped tower: three pulls up
@@ -153,7 +153,8 @@
           for (k = 0; k < 4; k++) { var sx = k & 1 ? 1 : -1, sz = k & 2 ? 1 : -1; F.box(sx * 3.2 - 0.5, sx * 3.2 + 0.5, sz * 3.2 - 0.5, sz * 3.2 + 0.5, 1.1, 4.3, 'pillar'); F.shard(sx * 3.2, 5.4, sz * 3.2); }
           top = 3.3; a.sub = 'dais';
         }
-        p = F.pt(0, 0); T.beacons.push({ x: p[0], y: a.h + top, z: p[1], r: 1.9, lit: false, isle: a.i });
+        p = F.pt(0, 0); T.beacons.push({ x: p[0], y: a.h + top, z: p[1], r: 2.0, lit: false, isle: a.i });
+        solid(p[0] - 0.5, p[0] + 0.5, p[1] - 0.5, p[1] + 0.5, a.h + top, a.h + top + 1.0, 'prop');
       } else if (a.kind === 'vault') {
         var kind = vaultKinds[vk++ % vaultKinds.length], fs = freeSide(a);
         if (kind === 'islet' && !fs.length) kind = 'pillar';

@@ -93,7 +93,7 @@ h1,h2,h3{font-family:var(--display);font-weight:700;margin:0;letter-spacing:.04e
 #h-pips{position:absolute;left:50%;transform:translateX(-50%);top:calc(var(--st) + 128px);display:flex;gap:6px}
 #h-pips i{width:11px;height:11px;transform:rotate(45deg);border:2px solid var(--ivory);box-shadow:0 1px 3px rgba(11,14,40,.6)}
 #h-pips i.f{background:var(--teal);border-color:var(--teal)}
-#toast{position:absolute;left:50%;transform:translate(-50%,6px);max-width:calc(100% - 44px);width:max-content;top:27%;text-align:center;font:700 1.15rem/1.2 var(--display);letter-spacing:.08em;text-transform:uppercase;
+#toast{position:absolute;z-index:8;pointer-events:none;left:50%;transform:translate(-50%,6px);max-width:calc(100% - 44px);width:max-content;top:27%;text-align:center;font:700 1.15rem/1.2 var(--display);letter-spacing:.08em;text-transform:uppercase;
   padding:10px 16px 9px;border-radius:12px;background:var(--glass);border:1px solid var(--line);opacity:0;transition:opacity .3s,transform .3s;text-wrap:balance}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 #toast small{display:block;margin-top:3px;font:500 .95rem/1.2 var(--body);letter-spacing:.02em;text-transform:none;color:var(--dim)}
@@ -284,7 +284,6 @@ h1,h2,h3{font-family:var(--display);font-weight:700;margin:0;letter-spacing:.04e
       <div id="h-vaults"></div>
     </div>
     <div id="h-pips"></div>
-    <div id="toast"></div>
     <div id="h-gate"><svg viewBox="0 0 92 92"><circle cx="46" cy="46" r="40" fill="rgba(18,22,58,.5)" stroke="rgba(248,240,220,.25)" stroke-width="4"/><circle id="h-ring" cx="46" cy="46" r="40" fill="none" stroke="#f0c35a" stroke-width="5" stroke-linecap="round" pathLength="100" stroke-dasharray="0 100"/></svg><span>Home</span></div>
     <div id="marks"></div>
   </div>
@@ -349,6 +348,7 @@ h1,h2,h3{font-family:var(--display);font-weight:700;margin:0;letter-spacing:.04e
     <button type="button" class="btn" id="b-resume">Keep going</button>
     <button type="button" class="btn ghost" id="b-quit">Give up the day</button>
   </div>
+  <div id="toast"></div>
   <div id="flash"></div>
 </div>
 <script src="vendor/three.min.js"></script>

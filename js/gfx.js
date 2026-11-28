@@ -326,7 +326,7 @@
     for (i = 0; i < W.vaults.length; i++) { var v = W.vaults[i]; if (v.open > 0 && v.open < 1) { v.open = Math.min(1, v.open + dt * 2.2); if (v.lid) v.lid.rotation.x = -1.9 * (1 - Math.pow(1 - v.open, 3)); v.beam.material.uniforms.uA.value = 0.12 * (1 - v.open); } v.beam.material.uniforms.uT.value = time; }
     if (W.gate) W.gate.mesh.material.uniforms.uT.value = time;
   };
-  G.lightBeacon = function (W, i) { var f = W.beacons[i]; if (!f) return; f.lit = 1; f.mesh.material.uniforms.uLit.value = 1.15; f.mesh.material.uniforms.uC.value.setHex(0xffa53a); f.halo.material.color.setHex(0xffa040); f.halo.material.opacity = 0.55; f.beam.material.uniforms.uC.value.setHex(0xffc860); f.beam.material.uniforms.uA.value = 0.42; };
+  G.lightBeacon = function (W, i) { var f = W.beacons[i]; if (!f) return; f.lit = 1; f.mesh.material.uniforms.uLit.value = 1.15; f.mesh.material.uniforms.uC.value.setHex(0xffa53a); f.halo.material.color.setHex(0xffa040); f.halo.material.opacity = 0.4; f.beam.material.uniforms.uC.value.setHex(0xffc860); f.beam.material.uniforms.uA.value = 0.2; };
   G.openVault = function (W, i) { var v = W.vaults[i]; if (v && !v.open) v.open = 0.001; };
 
   /* ---------------- star-glass ---------------- */
