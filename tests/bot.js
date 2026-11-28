@@ -55,6 +55,13 @@ for (let seed = 1; seed <= N; seed++) for (let tier = 0; tier < Wd.TIERS.length;
   if (!T.gate || !T.spawn || T.beacons.length < 1) { fails++; console.log('F', sd, tier, 'no gate/beacon'); }
   T.bridges.forEach((b, bi) => { for (let dir = 0; dir < 2; dir++) { nb++; const r = cross(T, dir ? b.way.slice().reverse() : b.way); if (!r.ok) { fails++; if (fails < 25) console.log('F', sd, tier, 'bridge', bi, dir ? 'down' : 'up', r.why, 'k', r.k, 'len', b.len.toFixed(1), 'dh', b.dh.toFixed(1), 'high', b.nHigh, 'pads', b.pads.length, b.style); } } });
   T.chimneys.forEach(c => { nc++; if (!chimney(T, c)) { fails++; console.log('F', sd, tier, 'chimney', (c.top - c.y).toFixed(1)); } });
+  // the extras are laid out so they can be used: stones to a cache are hoppable, ferries dock, rings and the memory hang in open air
+  const inSolid = (o, y) => T.solids.some(s => s.c !== 'mover' && o.x > s.x0 && o.x < s.x1 && o.z > s.z0 && o.z < s.z1 && y > s.y0 && y < s.y1);
+  T.rings.forEach(g => { if (inSolid(g, g.y)) { fails++; console.log('F', sd, tier, 'ring inside stone'); } });
+  if (!T.memory || inSolid(T.memory, T.memory.y)) { fails++; console.log('F', sd, tier, 'no memory, or it is buried'); }
+  for (let i = 0; i + 1 < T.crumbles.length; i++) { const a = T.crumbles[i].s, b = T.crumbles[i + 1].s, gap = Math.max(a.x0 - b.x1, b.x0 - a.x1, a.z0 - b.z1, b.z0 - a.z1); if (gap < 2.5 && (gap > 2.3 || Math.abs(a.y1 - b.y1) > 1)) { fails++; console.log('F', sd, tier, 'crumble hop', gap.toFixed(2)); } }
+  T.movers.forEach(m => { const s = m.s, near = T.isles.some(a => Math.max(a.base.x0 - s.x1, s.x0 - a.base.x1, a.base.z0 - s.z1, s.z0 - a.base.z1) < 0.8 && Math.abs(a.h - s.y1) < 0.05); if (!near) { fails++; console.log('F', sd, tier, 'ferry does not dock'); } });
+  T.wisps.forEach(w => { if (!w.sky && T.isles[T.hub] && Math.abs(w.x - T.isles[T.hub].cx) < 9 && Math.abs(w.z - T.isles[T.hub].cz) < 9) { fails++; console.log('F', sd, tier, 'wisp on the gate island'); } });
   // the same seed must give the same world
   const T2 = Wd.Isles(sd, tier); if (JSON.stringify(T.solids) !== JSON.stringify(T2.solids)) { fails++; console.log('F', sd, tier, 'not deterministic'); }
 }

@@ -2,7 +2,7 @@
 // game that used to live at this address.) Code is fetched fresh when there is a network and falls back to the
 // cache when there is not; models, fonts and icons never change under a given name, so they are served from
 // the cache first. Bump VERSION when the list of files changes.
-var VERSION = 'shmoove-v1';
+var VERSION = 'shmoove-v2';
 var CORE = ['./', 'index.html', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png',
   'vendor/three.min.js', 'vendor/meshopt_decoder.js', 'vendor/GLTFLoader.js',
   'js/sim.js', 'js/world.js', 'js/data.js', 'js/audio.js', 'js/gfx.js', 'js/game.js', 'js/ui.js',
