@@ -21,6 +21,7 @@
     $('#hm-realm').textContent = realm.name; $('#hm-realmline').innerHTML = locked ? '<span class="lock">Opens at rank ' + realm.rank + '.</span> ' + esc(realm.line) : esc(realm.line) + (realm.mul > 1 ? ' Pays ×' + realm.mul + '.' : '');
     $('#b-prev').disabled = save.realm <= 0; $('#b-next').disabled = save.realm >= D.REALMS.length - 1; $('#b-embark').disabled = locked;
     var n = D.claimable(save), b = $('#hm-badge'); b.textContent = n; b.classList.toggle('on', n > 0);
+    var calls = Math.floor(save.dust / D.COST), cb = $('#hm-calls'); cb.textContent = calls > 99 ? '99+' : calls; cb.classList.toggle('on', calls > 0);
     $('#b-snd').classList.toggle('off', !!save.mute);
     $('#sh-dust').lastChild.textContent = fmt(save.dust); $('#sh-glass').lastChild.textContent = fmt(save.glass);
   }
@@ -36,7 +37,7 @@
   var sheet = $('#sheet'), body = $('#sh-body'), sheetOpen = null;
   var TITLES = { climbers: 'Climbers', relics: 'Relics', summon: 'Starfall', missions: 'Deeds' };
   function openSheet(tab, arg) {
-    sheetOpen = tab; $('#sh-title').textContent = TITLES[tab]; sheet.classList.add('on'); $('#app').classList.add('sheet'); sheet.setAttribute('aria-hidden', 'false'); sheet.classList.toggle('tall', tab === 'missions');
+    sheetOpen = tab; Game.clearToast(); $('#sh-title').textContent = TITLES[tab]; sheet.classList.add('on'); $('#app').classList.add('sheet'); sheet.setAttribute('aria-hidden', 'false'); sheet.classList.toggle('tall', tab === 'missions');
     var sg = Game.stage; sg.shift = tab === 'missions' ? 0 : 0.33; sg.dist = tab === 'climbers' ? 8.4 : 10; sg.h = tab === 'climbers' ? 1.9 : 2.6; sg.lookY = tab === 'climbers' ? 1.1 : 1.5; sg.t = tab === 'summon' ? 0.9 : 0.52; sg.spin = tab === 'climbers' ? 0.25 : 0.07;
     $('#sh-glass').style.display = tab === 'climbers' ? '' : 'none'; $('#sh-dust').style.display = tab === 'summon' || tab === 'missions' ? '' : 'none';
     render(tab, arg); body.scrollTop = 0; refresh();

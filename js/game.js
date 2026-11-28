@@ -71,7 +71,7 @@
   /* ---------------- HUD ---------------- */
   var toastT = 0, marks = [];
   function toast(text, sub, secs) { var e = $('#toast'); e.textContent = text; if (sub) { var s = document.createElement('small'); s.textContent = sub; e.appendChild(s); } e.classList.add('on'); toastT = secs || 2.4; }
-  Game.toast = toast;
+  Game.toast = toast; Game.clearToast = function () { toastT = 0; $('#toast').classList.remove('on'); };
   function buildHud() {
     var b = '', v = '', i; for (i = 0; i < T.beacons.length; i++) b += '<i></i>'; for (i = 0; i < T.vaults.length; i++) v += '<i></i>';
     $('#h-beacons').innerHTML = b; $('#h-vaults').innerHTML = v; $('#h-glassn').textContent = '0';

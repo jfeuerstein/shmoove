@@ -148,6 +148,7 @@ h1,h2,h3{font-family:var(--display);font-weight:700;margin:0;letter-spacing:.04e
 .tab:active{transform:translateY(2px)}
 .tab em{position:absolute;right:-4px;top:-5px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--rose);font:800 .78rem/20px var(--body);font-style:normal;letter-spacing:0;display:none}
 .tab em.on{display:block}
+.tab em.gold{background:var(--gold);color:#2a1a02}
 
 /* sheets */
 #sheet{position:absolute;left:0;right:0;bottom:0;height:64%;z-index:6;display:flex;flex-direction:column;transform:translateY(105%);transition:transform .32s cubic-bezier(.2,.8,.2,1);
@@ -315,7 +316,7 @@ h1,h2,h3{font-family:var(--display);font-weight:700;margin:0;letter-spacing:.04e
       <div class="tabs">
         <button type="button" class="tab" data-tab="climbers"><svg><use href="#i-people"/></svg>Climbers</button>
         <button type="button" class="tab" data-tab="relics"><svg><use href="#i-relic"/></svg>Relics</button>
-        <button type="button" class="tab" data-tab="summon"><svg><use href="#i-dust"/></svg>Starfall</button>
+        <button type="button" class="tab" data-tab="summon"><svg><use href="#i-dust"/></svg>Starfall<em id="hm-calls" class="gold"></em></button>
         <button type="button" class="tab" data-tab="missions"><svg><use href="#i-scroll"/></svg>Deeds<em id="hm-badge"></em></button>
       </div>
     </div>
