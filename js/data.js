@@ -27,7 +27,7 @@
     glassTime: function (v) { return '+' + num(v) + ' s per star-glass'; },
     beaconTime: function (v) { return '+' + num(v) + ' s per beacon'; },
     fallCost: function (v) { return 'Falls cost ' + num(-v) + ' s less'; },
-    saves: function (v) { return 'First ' + (v > 1 ? v + ' falls' : 'fall') + ' each run cost nothing'; },
+    saves: function (v) { return 'First ' + (v > 1 ? v + ' falls each run cost nothing' : 'fall each run costs nothing'); },
     glideSink: function (v) { return 'Glide sinks ' + pct(-v / 2.5) + ' slower'; },
     air: function (v) { return '+' + pct(v) + ' air control'; },
     grip: function (v) { return 'Slide down walls ' + pct(v) + ' slower'; },
@@ -36,7 +36,7 @@
     diveBoost: function (v) { return 'Dives carry ' + pct(v / 3) + ' further'; },
     ringTime: function (v) { return '+' + num(v) + ' s per boost ring'; },
     wispPay: function (v) { return 'Wisps pay ' + pct(v) + ' more'; },
-    wispGuard: function (v) { return 'First ' + (v > 1 ? v + ' wisp stings' : 'wisp sting') + ' each run cost nothing'; },
+    wispGuard: function (v) { return 'First ' + (v > 1 ? v + ' wisp stings each run cost nothing' : 'wisp sting each run costs nothing'); },
     flowGain: function (v) { return 'Flow builds ' + pct(v) + ' faster'; },
     flowHold: function (v) { return 'Flow lasts ' + pct(v) + ' longer'; }
   };
@@ -186,6 +186,7 @@
       if (s.stats && s.stats.perfect && s.stats.perfect[2]) { s.stats.perfect[3] = s.stats.perfect[2]; delete s.stats.perfect[2]; }   // the Crown of Storms moved up two places
       if (s.claimed && s.claimed['m-pf2']) { s.claimed['m-pf3'] = 1; delete s.claimed['m-pf2']; }
       if (s.realm === 2) s.realm = 3;
+      if (REALMS[s.realm] && REALMS[s.realm].rank > rankOf(s.xp).rank) s.realm = topRealm(s);   // and it opens a rank later than it did
       s.v = 2;
     }
     for (k in f.stats) if (s.stats[k] == null) s.stats[k] = f.stats[k];
@@ -393,21 +394,25 @@
     for (i = 0; i < a.length && out.length < 3; i++) { var e = a[i], n = e.n[rl]; if (used[e.k]) continue; used[e.k] = 1; out.push({ id: e.id, k: e.k, n: n, name: e.name.replace('#', n) + (e.k === 'vaults' && n > 1 ? 's' : '') }); }
     return out;
   }
+  // `min` is the first realm that has the thing a mutator plays with
   var MUTATORS = [
-    { id: 'lowsun', name: 'Low Sun', text: 'Three-tenths less daylight. Stardust pays half again.', day: 0.7, pay: 1.5 },
-    { id: 'featherfall', name: 'Featherfall', text: 'Everyone can glide today. Hold Jump in the air.', glide: true },
-    { id: 'swarm', name: 'Wisp Swarm', text: 'Twice the wisps. Stardust pays three-tenths more.', wispMul: 2, pay: 1.3 },
-    { id: 'glassrain', name: 'Glass Rain', text: 'Every piece of star-glass counts twice when you get it home.', glassMul: 2 },
-    { id: 'heavy', name: 'Heavy Air', text: 'Jumps fall a tenth short. Stardust pays four-tenths more.', jump: 0.9, pay: 1.4 },
-    { id: 'tailwind', name: 'Tailwind', text: 'Everyone runs faster. The sun does too.', run: 1.12, day: 0.85 },
-    { id: 'ringing', name: 'Ringing Sky', text: 'Twice the boost rings. Somebody has been busy.', ringMul: 2 },
-    { id: 'lightair', name: 'Light Air', text: 'Jumps go a tenth higher. Stardust pays a tenth more.', jump: 1.1, pay: 1.1 }
+    { id: 'lowsun', name: 'Low Sun', text: 'Less daylight. Stardust pays ×1.5.', day: 0.7, pay: 1.5 },
+    { id: 'featherfall', name: 'Featherfall', text: 'Everyone glides. Hold Jump in the air.', glide: true },
+    { id: 'swarm', name: 'Wisp Swarm', text: 'Twice the wisps. Stardust pays ×1.3.', min: 2, wispMul: 2, pay: 1.3 },
+    { id: 'glassrain', name: 'Glass Rain', text: 'Star-glass counts twice at the gate.', glassMul: 2 },
+    { id: 'heavy', name: 'Heavy Air', text: 'Lower jumps. Stardust pays ×1.4.', jump: 0.9, pay: 1.4 },
+    { id: 'tailwind', name: 'Tailwind', text: 'Everyone runs faster. So does the sun.', run: 1.12, day: 0.85 },
+    { id: 'ringing', name: 'Ringing Sky', text: 'Twice the boost rings.', min: 1, ringMul: 2 },
+    { id: 'lightair', name: 'Light Air', text: 'Higher jumps. Stardust pays ×1.1.', jump: 1.1, pay: 1.1 }
   ];
   function topRealm(save) { var rank = rankOf(save.xp).rank, top = 0; REALMS.forEach(function (r) { if (rank >= r.rank) top = r.id; }); return top; }
-  function mutatorOf(date) { var m = MUTATORS[(dayNumber(date) * 3) % MUTATORS.length]; return { id: m.id, name: m.name, text: m.text, day: m.day || 1, pay: m.pay || 1, jump: m.jump || 1, run: m.run || 1, glide: !!m.glide, glassMul: m.glassMul || 1, wispMul: m.wispMul || 1, ringMul: m.ringMul || 1 }; }
+  function mutatorOf(date, realm) {
+    var i = (dayNumber(date) * 3) % MUTATORS.length, m = MUTATORS[i]; while ((m.min || 0) > realm) m = MUTATORS[++i % MUTATORS.length];   // never a day about something this realm lacks
+    return { id: m.id, name: m.name, text: m.text, day: m.day || 1, pay: m.pay || 1, jump: m.jump || 1, run: m.run || 1, glide: !!m.glide, glassMul: m.glassMul || 1, wispMul: m.wispMul || 1, ringMul: m.ringMul || 1 };
+  }
   function daily(save, date) {
-    var st = dayStamp(date), dx = save.dx && save.dx.day === st ? save.dx : { done: false, best: 0 };
-    return { day: st, seed: hash(dayNumber(date) + 40507), realm: topRealm(save), mutator: mutatorOf(date), done: !!dx.done, best: dx.best || 0 };
+    var st = dayStamp(date), dx = save.dx && save.dx.day === st ? save.dx : { done: false, best: 0 }, top = topRealm(save);
+    return { day: st, seed: hash(dayNumber(date) + 40507), realm: top, mutator: mutatorOf(date, top), done: !!dx.done, best: dx.best || 0 };
   }
 
   /* ---------------- a finished run ---------------- */

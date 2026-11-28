@@ -64,7 +64,7 @@
   function endRun(extracted) {
     if (!run || run.over) return; run.over = true; run.extracted = extracted;
     run.errands.forEach(function (e) { if (!e.done && errandMet(e, true)) e.done = true; });
-    var res = D.settle(save, { realm: run.realm, shards: run.shards, beacons: run.beacons, beaconsTotal: T.beacons.length, vaults: run.vaults, extracted: extracted, falls: run.falls, timeLeft: run.left, dustBonus: run.R.dust, vaultBonus: run.R.vault,
+    var res = D.settle(save, { realm: run.realm, shards: run.shards, beacons: run.beacons, beaconsTotal: T.beacons.length, vaults: run.vaults, vaultsTotal: T.vaults.length, extracted: extracted, falls: run.falls, timeLeft: run.left, dustBonus: run.R.dust, vaultBonus: run.R.vault,
       wisps: run.wisps, rings: run.rings, wispPay: run.R.wispPay || 0, flowPeak: run.flowPeak, errandsDone: run.errands.filter(function (e) { return e.done; }).map(function (e) { return e.id; }), errandsTotal: run.errands.length, memory: run.memory, daily: run.daily, payMul: run.payMul, glassMul: run.glassMul });
     $('#app').classList.remove('boon'); run.picking = false;
     Game.persist(); run.res = res; clearInput();
