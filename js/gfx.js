@@ -174,8 +174,8 @@
     var el = key(this, t, 7) * Math.PI / 180, az = this.az;
     this.sunDir.set(Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az)); u.uSunDir.value.copy(this.sunDir);
     this.fogCol.copy(u.uHor.value).lerp(u.uZen.value, 0.18); this.scene.fog.color.copy(this.fogCol).convertSRGBToLinear();
-    key(this, t, 3, this.sun.color).convertSRGBToLinear(); this.sun.intensity = key(this, t, 4) * 0.62;
-    key(this, t, 5, this.hemi.color).convertSRGBToLinear(); key(this, t, 6, this.hemi.groundColor).convertSRGBToLinear(); this.hemi.intensity = 0.56;
+    key(this, t, 3, this.sun.color).convertSRGBToLinear(); this.sun.intensity = key(this, t, 4) * 0.58;
+    key(this, t, 5, this.hemi.color).convertSRGBToLinear(); key(this, t, 6, this.hemi.groundColor).convertSRGBToLinear(); this.hemi.intensity = 0.52;
     s.uA.value.copy(u.uCl.value); s.uB.value.copy(u.uCs.value); s.uHor.value.copy(u.uHor.value).lerp(u.uCs.value, 0.25); s.uSun.value.copy(u.uSun.value); s.uSunDir.value.copy(this.sunDir);
     mats.cloud.emissive.copy(u.uCs.value).convertSRGBToLinear().multiplyScalar(0.55);
     // light comes from the sun, or from a high moon once it is down
@@ -196,21 +196,24 @@
   var tuftGeo = null;
   function tufts() {
     if (tuftGeo) return tuftGeo; var p = [], c = [], n = [], dark = lin(0x5fa243), light = lin(0xa9db6c);
-    for (var i = 0; i < 4; i++) { var a = i * 1.7 + 0.3, dx = Math.cos(a), dz = Math.sin(a), lean = 0.08 + i * 0.03, h = 0.2 + (i % 2) * 0.1, w = 0.045;
+    for (var i = 0; i < 3; i++) { var a = i * 2.1 + 0.3, dx = Math.cos(a), dz = Math.sin(a), lean = 0.08 + i * 0.03, h = 0.2 + (i % 2) * 0.1, w = 0.045;
       for (var f = 0; f < 2; f++) { var sg = f ? -1 : 1; p.push(dx * 0.05 - sg * dz * w, 0, dz * 0.05 + sg * dx * w, dx * 0.05 + sg * dz * w, 0, dz * 0.05 - sg * dx * w, dx * (0.05 + lean), h, dz * (0.05 + lean));
       c.push(dark.r, dark.g, dark.b, dark.r, dark.g, dark.b, light.r, light.g, light.b); n.push(0, 1, 0, 0, 1, 0, 0, 1, 0); } }
     tuftGeo = new THREE.BufferGeometry(); tuftGeo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); tuftGeo.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); tuftGeo.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3));
     return tuftGeo;
   }
-  function prop(name, x, y, z, rot, scale) { var src = G.props[name]; if (!src) return null; var o = src.clone(); o.position.set(x, y, z); o.rotation.y = (rot || 0) * Math.PI / 2; o.scale.setScalar(scale || G.K); o.traverse(function (m) { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } }); return o; }
+  function prop(name, x, y, z, rot, scale) { var src = G.props[name]; if (!src) return null; var o = src.clone(); o.position.set(x, y, z); o.rotation.y = (rot || 0) * Math.PI / 2; o.scale.setScalar(scale || G.K); o.traverse(function (m) { m.userData.prop = true; if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } }); return o; }
   G.prop = prop;
 
   G.buildWorld = function (T) {
     var root = new THREE.Group(), R = rng(T.seed ^ 0x9e3779b9), B = new Builder(), Gd = new Builder(), Cr = new Builder(), i;
     var W = { root: root, T: T, beacons: [], vaults: [], flames: [], springs: [] };
     function inOther(s, x, z, m) { for (var k = 0; k < T.solids.length; k++) { var o = T.solids[k]; if (o === s || o.c !== 'isle' || o.isle !== s.isle) continue; if (x > o.x0 + m && x < o.x1 - m && z > o.z0 + m && z < o.z1 - m) return true; } return false; }
+    // one mesh per island, so what is behind the camera or lost in the haze is not drawn
+    var chunks = {};
     T.solids.forEach(function (s) {
-      var x0 = s.x0, x1 = s.x1, z0 = s.z0, z1 = s.z1, y0 = s.y0, y1 = s.y1, c = s.c;
+      var x0 = s.x0, x1 = s.x1, z0 = s.z0, z1 = s.z1, y0 = s.y0, y1 = s.y1, c = s.c, ci = s.isle != null ? s.isle : T.isleAt((x0 + x1) / 2, (z0 + z1) / 2).i;
+      B = chunks[ci] || (chunks[ci] = new Builder());
       if (c === 'isle' || c === 'islet') {
         if (c === 'islet' || !s.lobe) top(T.solids.filter(function (o) { return o === s || (c === 'isle' && o.c === 'isle' && o.isle === s.isle); }), y1);
         B.box(x0 + 0.25, x1 - 0.25, y0 - 0.2, y1 - 2.5, z0 + 0.25, z1 - 0.25, PAL.rock, 0.1);
@@ -264,20 +267,21 @@
     }
     function spike(b, x, y, z, r, h, RR) { var pts = [], n = 5, a0 = RR() * 6; for (var k = 0; k < n; k++) pts.push([x + Math.cos(a0 + k / n * 6.283) * r, y, z + Math.sin(a0 + k / n * 6.283) * r]); var tip = [x + (RR() - 0.5) * r, y + h, z + (RR() - 0.5) * r], top = [x, y - h * 0.18, z]; for (k = 0; k < n; k++) { b.tri(pts[k], pts[(k + 1) % n], tip, PAL.teal, [pts[k][0] - x, 0, pts[k][2] - z]); b.tri(pts[k], pts[(k + 1) % n], top, PAL.teal, [0, -h, 0]); } }
     W.spike = spike;
-    root.add(B.mesh(mats.stone)); var gm = Gd.mesh(mats.gold); root.add(gm); var cm = Cr.mesh(mats.crystal); cm.castShadow = false; root.add(cm);
+    Object.keys(chunks).forEach(function (k) { if (chunks[k].p.length) root.add(chunks[k].mesh(mats.stone)); }); var gm = Gd.mesh(mats.gold); root.add(gm); var cm = Cr.mesh(mats.crystal); cm.castShadow = false; root.add(cm);
 
     // turf: blades and small flowers on open ground
-    var spots = [], fl = [];
+    var fl = [], M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color();
     T.solids.forEach(function (s) {
-      if (s.c !== 'isle' && s.c !== 'islet') return; var area = (s.x1 - s.x0) * (s.z1 - s.z0), n = Math.round(area * 1.5);
-      for (var k = 0; k < n; k++) { var x = s.x0 + 0.8 + R() * (s.x1 - s.x0 - 1.6), z = s.z0 + 0.8 + R() * (s.z1 - s.z0 - 1.6); if (S.groundAt(T, x, z, s.y1 + 9).y > s.y1 + 0.01) continue; (R() < 0.045 ? fl : spots).push([x, s.y1, z]); }
+      if (s.c !== 'isle' && s.c !== 'islet') return; var spots = [], area = (s.x1 - s.x0) * (s.z1 - s.z0), n = Math.round(area * 1.15);
+      for (var k = 0; k < n; k++) { var x = s.x0 + 0.8 + R() * (s.x1 - s.x0 - 1.6), z = s.z0 + 0.8 + R() * (s.z1 - s.z0 - 1.6); if (S.groundAt(T, x, z, s.y1 + 9).y > s.y1 + 0.01) continue; spots.push([x - (s.x0 + s.x1) / 2, 0, z - (s.z0 + s.z1) / 2]); }
+      if (!spots.length) return; var im = new THREE.InstancedMesh(tufts(), mats.grass, spots.length);
+      spots.forEach(function (p, k) { e.set(0, R() * 6.283, 0); q.setFromEuler(e); var ss = 0.7 + R() * 0.9; sc.set(ss, ss * (0.7 + R() * 0.7), ss); v.set(p[0], p[1], p[2]); M.compose(v, q, sc); im.setMatrixAt(k, M); col.setRGB(0.8 + R() * 0.3, 0.85 + R() * 0.2, 0.7 + R() * 0.3); im.setColorAt(k, col); });
+      im.position.set((s.x0 + s.x1) / 2, s.y1, (s.z0 + s.z1) / 2); im.geometry = tufts().clone(); im.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, 0), Math.hypot(s.x1 - s.x0, s.z1 - s.z0) / 2 + 1); im.receiveShadow = true; root.add(im);
     });
-    var im = new THREE.InstancedMesh(tufts(), mats.grass, spots.length), M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color();
-    spots.forEach(function (p, k) { e.set(0, R() * 6.283, 0); q.setFromEuler(e); var s = 0.7 + R() * 0.9; sc.set(s, s * (0.7 + R() * 0.7), s); v.set(p[0], p[1], p[2]); M.compose(v, q, sc); im.setMatrixAt(k, M); col.setRGB(0.8 + R() * 0.3, 0.85 + R() * 0.2, 0.7 + R() * 0.3); im.setColorAt(k, col); });
-    im.receiveShadow = true; root.add(im);
-    var fgeo = new THREE.IcosahedronGeometry(0.075, 0), fmat = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x333333 }), fm = new THREE.InstancedMesh(fgeo, fmat, fl.length), fc = [lin(0xffffff), lin(0xffe27a), lin(0xffb7d5), lin(0xa7e8ff)];
+    T.solids.forEach(function (s) { if (s.c !== 'isle' && s.c !== 'islet') return; var n = Math.round((s.x1 - s.x0) * (s.z1 - s.z0) * 0.05); for (var k = 0; k < n; k++) { var x = s.x0 + 0.8 + R() * (s.x1 - s.x0 - 1.6), z = s.z0 + 0.8 + R() * (s.z1 - s.z0 - 1.6); if (S.groundAt(T, x, z, s.y1 + 9).y > s.y1 + 0.01) continue; fl.push([x, s.y1, z]); } });
+    var fgeo = new THREE.IcosahedronGeometry(0.075, 0), fmat = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x333333 }), fm = new THREE.InstancedMesh(fgeo, fmat, Math.max(1, fl.length)), fc = [lin(0xffffff), lin(0xffe27a), lin(0xffb7d5), lin(0xa7e8ff)];
     fl.forEach(function (p, k) { v.set(p[0], p[1] + 0.2 + R() * 0.14, p[2]); sc.setScalar(0.8 + R() * 0.7); M.compose(v, q, sc); fm.setMatrixAt(k, M); fm.setColorAt(k, fc[Math.floor(R() * fc.length)]); });
-    root.add(fm);
+    fm.count = fl.length; fm.frustumCulled = false; root.add(fm);
 
     // dressing
     var DEC = { banner: ['banner_patternA_blue', 1], rubble: ['coin_stack_medium', 1], urn: ['barrel_small', 1], crates: ['box_small', 1], candles: ['candle_triple', 1.3], tile: ['floor_tile_small_decorated', 0.8], tileBroken: ['floor_tile_small_broken_A', 0.8], weeds: ['floor_tile_small_weeds_A', 0.8] };
@@ -294,7 +298,7 @@
     if (T.gate) W.gate = portal(root, T.gate);
     return W;
   };
-  G.disposeWorld = function (W) { if (!W) return; W.root.traverse(function (o) { if (o.geometry && !o.userData.shared) o.geometry.dispose(); }); if (W.root.parent) W.root.parent.remove(W.root); };
+  G.disposeWorld = function (W) { if (!W) return; var keep = {}; for (var k in mats) keep[mats[k].uuid] = 1; W.root.traverse(function (o) { if (o.userData.prop) return; if (o.geometry) o.geometry.dispose(); if (o.material && !keep[o.material.uuid] && o.material.dispose) o.material.dispose(); }); if (W.root.parent) W.root.parent.remove(W.root); };
 
   /* ---------------- glowing things ---------------- */
   var FLAME_FS = 'precision highp float; uniform float uT,uLit; uniform vec3 uC; varying vec2 vUv;' + NOISE + 'void main(){ vec2 p=vUv; p.x=(p.x-.5)*2.; float n=fbm(vec2(p.x*2.2,p.y*2.6-uT*2.4)); float w=(1.-p.y)*(0.55+0.5*n); float f=smoothstep(w,w-0.35,abs(p.x)+p.y*0.25)*smoothstep(0.,0.12,p.y); f*=smoothstep(1.,0.55,p.y+n*0.25); vec3 c=mix(uC,vec3(1.,.97,.8),smoothstep(0.35,1.,f)*(1.-p.y)); gl_FragColor=vec4(c*f*(0.25+uLit),1.); }';
@@ -305,7 +309,7 @@
     root.add(b.mesh(mats.stone)); root.add(g.mesh(mats.gold));
     var fm = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 2.3), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, uniforms: { uT: { value: Math.random() * 9 }, uLit: { value: lit ? 1 : 0 }, uC: { value: new THREE.Color(lit ? 0xffa53a : 0x58c8ff) } }, vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }', fragmentShader: FLAME_FS }));
     fm.position.set(x, y + 2.05, z); root.add(fm);
-    var light = new THREE.Mesh(new THREE.PlaneGeometry(7, 7), new THREE.MeshBasicMaterial({ map: tex.soft, color: lit ? 0xffa040 : 0x3aa0ff, transparent: true, opacity: lit ? 0.5 : 0.18, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); light.position.copy(fm.position); root.add(light);
+    var light = new THREE.Mesh(new THREE.PlaneGeometry(5, 5), new THREE.MeshBasicMaterial({ map: tex.soft, color: lit ? 0xffa040 : 0x3aa0ff, transparent: true, opacity: lit ? 0.3 : 0.14, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); light.position.copy(fm.position); root.add(light);
     return { mesh: fm, halo: light, lit: lit ? 1 : 0, x: x, y: y, z: z };
   }
   function beam(root, x, y, z, hex, a, r, h) {
@@ -326,7 +330,7 @@
     for (i = 0; i < W.vaults.length; i++) { var v = W.vaults[i]; if (v.open > 0 && v.open < 1) { v.open = Math.min(1, v.open + dt * 2.2); if (v.lid) v.lid.rotation.x = -1.9 * (1 - Math.pow(1 - v.open, 3)); v.beam.material.uniforms.uA.value = 0.12 * (1 - v.open); } v.beam.material.uniforms.uT.value = time; }
     if (W.gate) W.gate.mesh.material.uniforms.uT.value = time;
   };
-  G.lightBeacon = function (W, i) { var f = W.beacons[i]; if (!f) return; f.lit = 1; f.mesh.material.uniforms.uLit.value = 1.15; f.mesh.material.uniforms.uC.value.setHex(0xffa53a); f.halo.material.color.setHex(0xffa040); f.halo.material.opacity = 0.4; f.beam.material.uniforms.uC.value.setHex(0xffc860); f.beam.material.uniforms.uA.value = 0.2; };
+  G.lightBeacon = function (W, i) { var f = W.beacons[i]; if (!f) return; f.lit = 1; f.mesh.material.uniforms.uLit.value = 1.15; f.mesh.material.uniforms.uC.value.setHex(0xffa53a); f.halo.material.color.setHex(0xffa040); f.halo.material.opacity = 0.3; f.beam.material.uniforms.uC.value.setHex(0xffc860); f.beam.material.uniforms.uA.value = 0.2; };
   G.openVault = function (W, i) { var v = W.vaults[i]; if (v && !v.open) v.open = 0.001; };
 
   /* ---------------- star-glass ---------------- */

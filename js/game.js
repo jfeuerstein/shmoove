@@ -15,7 +15,7 @@
   /* ---------------- scene ---------------- */
   var scene, env, camera, parts, blob, heroLight, T = null, W = null, shardFx = null, rig = null, time = 0, dayT = 0.5, paused = false;
   var cam = { yaw: 0, pitch: 0.3, dist: 11, x: 0, y: 2, z: 0, manual: 0, shake: 0 }, focus = new THREE.Vector3(), vA = new THREE.Vector3(), vB = new THREE.Vector3();
-  function setMode(m) { Game.mode = m; app.className = m + (paused ? ' paused' : '') + (app.classList.contains('sheet') && m === 'home' ? ' sheet' : ''); if (env && T) env.setAz(m === 'home' || m === 'reveal' ? Math.PI / 2 - (Math.atan2(front()[0], front()[1]) + 1.25) : 0.9); }
+  function setMode(m) { if (m !== Game.mode && m !== 'result') { toastT = 0; $('#toast').classList.remove('on'); } Game.mode = m; app.className = m + (paused ? ' paused' : '') + (app.classList.contains('sheet') && m === 'home' ? ' sheet' : ''); if (env && T) env.setAz(m === 'home' || m === 'reveal' ? Math.PI / 2 - (Math.atan2(front()[0], front()[1]) + 1.25) : 0.9); }
   Game.setMode = setMode;
 
   function setWorld(seed, tier) {
@@ -47,7 +47,7 @@
     var realm = D.REALMS[save.realm], seed = (Math.random() * 4294967296) >>> 0, kit = D.build(save, S);
     setWorld(seed, realm.id); setHero(save.active);
     var sp = T.start(), p = S.makePlayer(sp.x, sp.y, sp.z, sp.yaw);
-    run = { p: p, cfg: { m: kit.m, t: kit.t }, R: kit.R, realm: realm.id, day: realm.day + kit.R.day, left: realm.day + kit.R.day, started: false, shards: 0, streak: 0, streakT: 0, beacons: 0, vaults: [], falls: 0, saves: kit.R.saves, over: false, gateT: 0, leftHub: false, stepT: 0, tickT: 0, glideOn: false, hint: save.stats.runs < 2 ? 1 : 0, hintT: 0, fade: 0, respawnT: 0, endT: 0, lastIsle: null };
+    run = { p: p, cfg: { m: kit.m, t: kit.t }, R: kit.R, realm: realm.id, day: realm.day + kit.R.day, left: realm.day + kit.R.day, started: false, shards: 0, streak: 0, streakT: 0, beacons: 0, vaults: [], falls: 0, saves: kit.R.saves, over: false, gateT: 0, leftHub: false, stepT: 0, tickT: 0, glideOn: false, hint: save.stats.runs < 2 ? 1 : 0, hintT: 0, t0: time, fade: 0, respawnT: 0, endT: 0, lastIsle: null };
     p.stam = S.pipCount(run.cfg);
     cam.yaw = sp.yaw + Math.PI; cam.pitch = 0.3; cam.dist = 11; cam.manual = 0; focus.set(sp.x, sp.y + 1.3, sp.z); cam.x = sp.x - Math.sin(sp.yaw) * -10; cam.y = sp.y + 5; cam.z = sp.z - Math.cos(sp.yaw) * -10;
     dayT = 0.03; acc = 0; paused = false;
@@ -248,6 +248,8 @@
     if (P.y < T.killY && !run.over) respawn();
     if (run.left <= 15 && run.left > 0) { run.tickT -= dt; if (run.tickT <= 0) { run.tickT = 1; Sfx.tick(); } }
     if (run.left <= 0 && !run.over) { run.left = 0; toast('Night fell', 'Half of what you carried is lost in the dark.', 2.6); endRun(false); return; }
+    // say what this climber can do that the plain kit cannot
+    if (!run.told && run.started && run.hint === 0 && time - run.t0 > 4.5 && toastT <= 0) { run.told = true; var mv = run.R.moves.map(function (k) { return D.MOVE_TEXT[k][0]; }); if (mv.length) toast(D.byId[save.active].name, mv.join(' \u00b7 '), 3.2); }
     // first-run hints
     if (run.hint) { run.hintT += dt;
       if (run.hint === 1 && run.hintT > 4) { toast('Left thumb runs', 'Right thumb jumps. Drag the sky to look around.', 3.6); run.hint = 2; }
