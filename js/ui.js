@@ -30,12 +30,13 @@
     $('#hm-realmmeta').textContent = [realm.mul > 1 ? 'Pays ×' + realm.mul : '', best ? 'Best ' + best : ''].filter(Boolean).join(' · ');
     $('#b-prev').disabled = save.realm <= 0; $('#b-next').disabled = save.realm >= D.REALMS.length - 1; $('#b-embark').disabled = locked;
     $('#hm-dailywhere').textContent = dl.done ? 'Daily · done · best ' + fmt(dl.best) : 'Daily · ' + D.REALMS[dl.realm].name; $('#hm-daily').textContent = dl.mutator.name; $('#hm-dailytext').textContent = dl.mutator.text;
-    $('#hm-dailygo').textContent = dl.done ? 'Again' : 'Go'; $('#b-daily').classList.toggle('done', dl.done);
+    $('#hm-dailygo').textContent = dl.done ? 'Practice' : 'Go'; $('#b-daily').classList.toggle('done', dl.done);
+    $('#b-daily').style.display = r.rank >= 3 ? '' : 'none';      // one thing at a time: the daily and its mutators wait until the basics are known
     var n = D.claimable(save) + save.picks.length, b = $('#hm-badge'); b.textContent = n; b.classList.toggle('on', n > 0);
     var calls = Math.floor(save.dust / D.COST), cb = $('#hm-calls'); cb.textContent = calls > 99 ? '99+' : calls; cb.classList.toggle('on', calls > 0);
     $('#sh-dust').lastChild.textContent = fmt(save.dust); $('#sh-glass').lastChild.textContent = fmt(save.glass); $('#sh-motes').lastChild.textContent = fmt(save.motes);
   }
-  function nudge() { if (save.pulls === 0 && save.dust >= D.COST) setTimeout(function () { if (Game.mode === 'home' && !sheetOpen && !giftOpen && save.pulls === 0) Game.toast('The sky owes you three stars', 'Open Starfall and call them down.', 4); }, 900); }
+  function nudge() { if (save.pulls === 0 && save.dust >= D.COST) setTimeout(function () { if (Game.mode === 'home' && !sheetOpen && !giftOpen && save.pulls === 0) { var owed = Math.floor(save.dust / D.COST); Game.toast(owed > 1 ? 'The sky owes you ' + owed + ' stars' : 'The sky owes you a star', 'Open Starfall and call ' + (owed > 1 ? 'them' : 'it') + ' down. The first is always a new climber.', 4.5); } }, 900); }
   // the daily row took the ground the climber stood on: aim the camera lower so they stand clear of it, lower still on a short screen
   function homeLook() { return Math.max(-0.2, Math.min(0.85, 0.85 - (844 - $('#app').clientHeight) * 0.0056)); }
   Game.on.home = function () { if (!sheetOpen) Game.stage.lookY = homeLook(); refresh(); if (!sheetOpen && !giftCheck()) nudge(); };
@@ -131,7 +132,7 @@
     if (own) {
       d.appendChild(el('div', 'sec', 'Level ' + own.lv + ' / ' + D.MAX_LEVEL));
       var cost = D.levelCost(own.lv), max = own.lv >= D.MAX_LEVEL, row = el('div', 'row');
-      row.appendChild(el('p', 'note', own.lv > 1 ? '+' + (own.lv - 1) * 2 + ' s of daylight, +' + (own.lv - 1) * 4 + '% stardust' : 'Each level: +2 s of daylight, +4% stardust')); row.firstChild.style.textAlign = 'left'; row.firstChild.style.margin = '0';
+      row.appendChild(el('p', 'note', own.lv > 1 ? '+' + (own.lv - 1) * 2 + ' s of daylight, +' + (own.lv - 1) * 2 + '% stardust' : 'Each level: +2 s of daylight, +2% stardust')); row.firstChild.style.textAlign = 'left'; row.firstChild.style.margin = '0';
       var up = btn('btn', max ? 'Max level' : 'Level up <small>' + ic('glass', 'glass') + cost + '</small>'); up.disabled = max;
       tap(up, function () { if (D.levelUp(save, id)) { Sfx.levelUp(); Game.persist(); render('climbers', id); } else { Sfx.deny(); Game.toast('Not enough star-glass', 'Gather it on expeditions.', 2); } });
       row.appendChild(up); d.appendChild(row);
@@ -191,14 +192,22 @@
     var id = sub.summon, rel = id === 'reliquary', f = D.featured(null, id), left = D.HARD_PITY - save.pity[id].pity5;
     body.appendChild(el('div', 'banner' + (rel ? ' relic' : ''), '<img alt="" src="' + (G.thumbs[f.id] || '') + '"><small>' + (rel ? 'Tonight’s relic' : 'Tonight’s bright star') + '</small><h3>' + esc(f.name) + '</h3><p>' + (rel ? esc(D.fxText(f.fx[0])) + '. Five-stars here are all relics, and half are this one tonight.' : esc(f.title) + '. Five-stars here are all climbers, and half are ' + esc(f.name) + ' tonight.') + '</p>'));
     body.appendChild(el('div', 'pity', '<span>A five-star within <b>' + left + '</b> call' + (left === 1 ? '' : 's') + '. A four-star or better in every ten.</span><u><i style="width:' + Math.round(save.pity[id].pity5 / D.HARD_PITY * 100) + '%"></i></u>'));
-    var row = el('div', 'row'), one = btn('btn ghost', 'Call one <small>' + ic('dust', 'dust') + D.COST + '</small>'), ten = btn('btn', 'Call ten <small>' + ic('dust') + D.COST * 10 + '</small>');
+    var row = el('div', 'row'), one = btn('btn ghost', 'Call one <small>' + ic('dust', 'dust') + D.COST + '</small>'), ten = btn('btn', 'Call ten <small>' + ic('dust') + D.costOf(10) + '</small>');
     tap(one, function () { call(1); }); tap(ten, function () { call(10); }); row.appendChild(one); row.appendChild(ten); body.appendChild(row);
-    body.appendChild(el('p', 'rates', 'Five-star 2.5%, rising from call 36. Four-star 13%: ' + (rel ? 'three in four are relics' : 'six in ten are climbers') + '. Three-star falls are relics.<br>Each sky keeps its own count, and every call leaves a starmote for the Exchange.<br>Stardust comes only from playing: expeditions, deeds, the Path.'));
+    body.appendChild(el('p', 'rates', 'Five-star 2.5%, rising from call 36 and certain by 50: about 4% of calls all told. Four-star 13%, and one in every ten at least: about 16% all told. Of the four-stars, ' + (rel ? 'three in four are relics' : 'six in ten are climbers') + '. Three-star falls are relics, and never one you have finished while another is not. Ten at once costs a tenth less.<br>Each sky keeps its own count, and every call leaves a starmote for the Exchange.<br>Stardust comes only from playing: expeditions, deeds, the Path.'));
   }
   function call(n) {
-    if (save.dust < D.COST * n) { Sfx.deny(); Game.toast('Not enough stardust', n > 1 && save.dust >= D.COST ? 'Enough for single calls, though.' : 'Bring some home from an expedition.', 2.4); return; }
-    var out = D.pull(save, n, null, null, sub.summon); if (!out) return; Game.persist();
-    reveal(out, function () { openSheet('summon'); }, n);
+    if (save.dust < D.costOf(n)) { Sfx.deny(); Game.toast('Not enough stardust', n > 1 && save.dust >= D.COST ? 'Enough for single calls, though.' : 'Bring some home from an expedition.', 2.4); return; }
+    var out = D.pull(save, n, null, null, sub.summon); if (!out) return;
+    // put new things to use without a trip through the menus: the first climber you call leads, and a new relic fills an empty slot
+    var note = null;
+    out.forEach(function (o) {
+      if (!o.isNew) return;
+      if (o.type === 'climber' && save.active === 'pip' && Object.keys(save.climbers).length === 2) { D.setLead(save, o.id); note = [D.byId[o.id].name + ' leads now', 'Pip steps back. Change who leads under Climbers.']; }
+      else if (o.type === 'relic') { var free = save.slots.indexOf(null); if (free >= 0) { save.slots[free] = o.id; if (!note) note = [D.byId[o.id].name + ' is carried', 'New relics fill an empty slot. Swap them under Relics.']; } }
+    });
+    Game.persist();
+    reveal(out, function () { openSheet('summon'); if (note) Game.toast(note[0], note[1], 4); }, n);
   }
 
   /* the exchange */
@@ -361,6 +370,7 @@
     toggle('Sound', 'Music and effects.', !save.mute, function (v) { save.mute = !v; Sfx.setMuted(save.mute); if (v) Sfx.ui(); });
     toggle('Haptics', 'A small buzz on landings, beacons and falls, where the phone allows it.', save.opt.haptics, function (v) { save.opt.haptics = v; Sfx.ui(); if (v) try { navigator.vibrate && navigator.vibrate(12); } catch (e) { /* unsupported */ } });
     toggle('Invert vertical look', 'Drag down to look up.', save.opt.invertY, function (v) { save.opt.invertY = v; Sfx.ui(); });
+    toggle('Left-handed', 'Jump under the left thumb, running under the right.', save.opt.lefty, function (v) { save.opt.lefty = v; Sfx.ui(); });
     var row = el('div', 'opt', '<div><b>Camera</b><p>How far a drag turns it.</p></div>'), sg = el('div', 'seg');
     SENS.forEach(function (q) { var b = btn(Math.abs(save.opt.sens - q[0]) < 0.01 ? 'on' : '', q[1]); tap(b, function () { save.opt.sens = q[0]; Sfx.ui(); Game.persist(); render('settings'); }); sg.appendChild(b); });
     row.appendChild(sg); body.appendChild(row);
@@ -376,7 +386,7 @@
   /* ---------------- the daily gift ---------------- */
   var giftOpen = false;
   function giftCheck() {
-    var g = D.gift(save); if (!g.ready || Game.mode !== 'home' || queue) return giftOpen;
+    var g = D.gift(save); if (!g.ready || Game.mode !== 'home' || queue || save.stats.runs < 1) return giftOpen;   // not before the first expedition: play first, menus after
     $('#gf-day').textContent = 'Day ' + (g.index + 1) + ' of ' + g.list.length;
     $('#gf-grid').innerHTML = g.list.map(function (r, i) { return '<div class="gf' + (i < g.index ? ' got' : i === g.index ? ' now' : '') + '"><small>Day ' + (i + 1) + '</small><span>' + pay(r) + '</span></div>'; }).join('');
     $('#gift').classList.add('on'); $('#gift').setAttribute('aria-hidden', 'false'); giftOpen = true; Game.clearToast(); return true;
@@ -396,9 +406,11 @@
     var g = $('#r-grade'); g.className = 'gr ' + res.grade; g.textContent = res.grade; g.style.animation = 'none'; void g.offsetWidth; g.style.animation = '';
     $('#r-title').textContent = run.extracted ? (res.grade === 'S' ? 'Nothing left behind' : nb && run.beacons >= nb ? 'Every beacon lit' : 'Home before dark') : 'Night fell';
     $('#r-line').textContent = run.extracted ? 'Through the gate with ' + Math.max(0, Math.ceil(left)) + ' s of daylight to spare.' : 'Back by starlight, with half of what you carried.';
-    var rows = [['Star-glass', run.shards, ''], ['Beacons lit', run.beacons + ' / ' + nb, run.extracted && run.beacons ? '×' + (1 + 0.15 * run.beacons).toFixed(2) : ''], ['Vaults opened', (run.vaults || []).length + ' / ' + nv, '']];
+    var rows = [['Star-glass', run.shards, ''], ['Beacons lit', run.beacons + ' / ' + nb, run.beacons && nb ? '×' + (1 + 0.45 * Math.min(1, run.beacons / nb)).toFixed(2) : ''], ['Vaults opened', (run.vaults || []).length + ' / ' + nv, '']];
     if (run.wisps || run.rings) rows.push([[run.wisps ? 'Wisps popped' : '', run.rings ? 'Rings threaded' : ''].filter(Boolean).join(' · '), [run.wisps || '', run.rings || ''].filter(Boolean).join(' · '), '']);
     rows.push([realm.name + (mut ? ' · ' + mut.name : ''), '', '×' + res.mul.toFixed(2)]);
+    if (res.dusk > 0) rows.push(['Daylight brought home', Math.floor(left) + ' s', '+' + Math.round(res.dusk * 100) + '%']);
+    if (run.flowShards > 0) rows.push(['Star-glass taken in flow', run.flowShards, 'counts ×1.5']);
     if (!run.extracted) rows.push(['Lost in the dark', '', '×0.50']);
     if (res.dailyFirst) rows.push(['First daily home today', '', '+' + fmt(res.dailyDust)]);
     $('#r-tally').innerHTML = rows.map(function (r) { return '<div><span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b><b class="dust">' + esc(r[2]) + '</b></div>'; }).join('');

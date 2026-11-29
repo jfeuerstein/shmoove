@@ -5,7 +5,7 @@
   var S = window.Sim, Wd = window.World, D = window.Data, G = window.Gfx, THREE = window.THREE;
   var Sfx = window.Sfx = window.Sfx || {}; ['unlock', 'setMuted', 'music', 'setDay', 'jump', 'airJump', 'kick', 'land', 'spring', 'dive', 'stomp', 'glide', 'mantle', 'step', 'glass', 'beacon', 'vault', 'fall', 'respawn', 'tick', 'extract', 'nightfall', 'ui', 'uiBack', 'equip', 'levelUp', 'claim', 'deny', 'starFall', 'starLand', 'reveal', 'rankUp'].forEach(function (k) { if (typeof Sfx[k] !== 'function') Sfx[k] = function () { }; });
   function $(q) { return document.querySelector(q); }
-  var app = $('#app'), canvas = $('#gl'), STEP = 1 / 120, HOME_SEED = 7919;
+  var app = $('#app'), canvas = $('#gl'), STEP = 1 / 120, HOME_SEED = 7919, FIRST_SEED = 4242;
   var store = null; try { store = window.localStorage; store.getItem('x'); } catch (e) { store = null; }
   var save = D.load(store);
   var Game = window.Game = { save: save, mode: 'load', stage: { t: 0.5, dist: 8.2, h: 2.3, lookY: 1.5, shift: 0, spin: 0.07 }, on: {} };
@@ -16,7 +16,7 @@
   /* ---------------- scene ---------------- */
   var scene, env, camera, parts, blob, heroLight, T = null, W = null, shardFx = null, rig = null, time = 0, dayT = 0.5, paused = false;
   var cam = { yaw: 0, pitch: 0.3, dist: 11, x: 0, y: 2, z: 0, manual: 0, shake: 0 }, focus = new THREE.Vector3(), vA = new THREE.Vector3(), vB = new THREE.Vector3();
-  function setMode(m) { if (m !== Game.mode && m !== 'result') { toastT = 0; $('#toast').classList.remove('on'); } Game.mode = m; app.className = m + (paused ? ' paused' : '') + (run && run.picking && m === 'play' ? ' boon' : '') + (app.classList.contains('sheet') && m === 'home' ? ' sheet' : ''); if (env && T) env.setAz(m === 'home' || m === 'reveal' ? Math.PI / 2 - (Math.atan2(front()[0], front()[1]) + 1.25) : 0.9); }
+  function setMode(m) { if (m !== Game.mode && m !== 'result') { toastT = 0; $('#toast').classList.remove('on'); } Game.mode = m; app.className = m + (paused ? ' paused' : '') + (run && run.picking && m === 'play' ? ' boon' : '') + (opt('lefty', false) ? ' lefty' : '') + (app.classList.contains('sheet') && m === 'home' ? ' sheet' : ''); if (env && T) env.setAz(m === 'home' || m === 'reveal' ? Math.PI / 2 - (Math.atan2(front()[0], front()[1]) + 1.25) : 0.9); }
   Game.setMode = setMode;
 
   function setWorld(seed, tier, theme, o) {
@@ -45,8 +45,8 @@
   /* ---------------- a run ---------------- */
   var run = null, acc = 0;
   function startRun(o) {
-    o = o || {}; var dl = o.daily && D.daily ? D.daily(save) : null, mut = dl ? dl.mutator : null, realm = D.REALMS[dl ? dl.realm : Math.min(save.realm, D.REALMS.length - 1)], seed = dl ? dl.seed >>> 0 : (Math.random() * 4294967296) >>> 0, kit = D.build(save, S);
-    setWorld(seed, realm.id, realm.theme, mut ? { wispMul: mut.wispMul || 1, ringMul: mut.ringMul || 1 } : null); setHero(save.active);
+    o = o || {}; var dl = o.daily && D.daily ? D.daily(save) : null, mut = dl ? dl.mutator : null, realm = D.REALMS[o.first ? 0 : dl ? dl.realm : Math.min(save.realm, D.REALMS.length - 1)], seed = o.first ? FIRST_SEED : dl ? dl.seed >>> 0 : (Math.random() * 4294967296) >>> 0, kit = D.build(save, S);
+    setWorld(seed, realm.id, realm.theme, mut ? { wispMul: mut.wispMul || 1, ringMul: mut.ringMul || 1 } : o.first ? { near: true } : null); setHero(save.active);
     if (mut) { var mj = mut.jump || 1, mr = mut.run || 1; kit.t.jumpHeight *= mj; kit.t.apexTime *= Math.sqrt(mj); kit.t.runSpeed *= mr; kit.t.maxSpeed *= mr; if (mut.glide && !kit.m.glide) { kit.m.glide = true; kit.R.moves.push('glide'); } }
     var sp = T.start(), p = S.makePlayer(sp.x, sp.y, sp.z, sp.yaw), day = Math.round((realm.day + kit.R.day) * (mut && mut.day || 1));
     run = { p: p, cfg: { m: kit.m, t: kit.t }, R: kit.R, realm: realm.id, day: day, left: day, started: false, shards: 0, streak: 0, streakT: 0, beacons: 0, vaults: [], falls: 0, saves: kit.R.saves, over: false, gateT: 0, leftHub: false, stepT: 0, tickT: 0, hint: save.stats.runs < 2 ? 1 : 0, hintT: 0, t0: time, fade: 0, respawnT: 0, endT: 0, lastIsle: null,
@@ -54,9 +54,11 @@
       errands: (D.pickErrands ? D.pickErrands(seed, realm.id) : []).map(function (e) { return { id: e.id, k: e.k, n: e.n, name: e.name, done: false }; }) };
     p.stam = S.pipCount(run.cfg);
     cam.yaw = sp.yaw + Math.PI; cam.pitch = 0.3; cam.dist = 11; cam.manual = 0; focus.set(sp.x, sp.y + 1.3, sp.z);
-    dayT = 0.03; acc = 0; paused = false;
+    dayT = 0.03; acc = 0; paused = false; run.flowShards = 0; run.moveBoon = false; run.offerT = 0;
+    camera.clearViewOffset(); st.shift = 0; curShift = 0; Game.stage.shift = 0;   // the menus slide the view up to clear a sheet; a run must not inherit that
     syncButtons(); buildHud(); clearInput(); setMode('play'); Sfx.music('run'); Sfx.setDay(0);
-    toast(mut ? mut.name : realm.name, mut ? mut.text : T.beacons.length + ' beacons to light. Be home before dark.', 3.6);
+    if (run.hint) toast(realm.name, 'Light a beacon, then come home through the gate before dark.', 3.2);
+    else toast(mut ? mut.name : realm.name, mut ? mut.text : T.beacons.length + ' beacons to light. Be home before dark.', 3.6);
   }
   function syncButtons() { $('#b-dive').hidden = !run.cfg.m.dive; $('#b-crouch').hidden = !(run.cfg.m.slide || run.cfg.m.stomp || run.cfg.m.highJump); }
   Game.startRun = startRun;
@@ -65,7 +67,7 @@
     if (!run || run.over) return; run.over = true; run.extracted = extracted;
     run.errands.forEach(function (e) { if (!e.done && errandMet(e, true)) e.done = true; });
     var res = D.settle(save, { realm: run.realm, shards: run.shards, beacons: run.beacons, beaconsTotal: T.beacons.length, vaults: run.vaults, vaultsTotal: T.vaults.length, extracted: extracted, falls: run.falls, timeLeft: run.left, dustBonus: run.R.dust, vaultBonus: run.R.vault,
-      wisps: run.wisps, rings: run.rings, wispPay: run.R.wispPay || 0, flowPeak: run.flowPeak, errandsDone: run.errands.filter(function (e) { return e.done; }).map(function (e) { return e.id; }), errandsTotal: run.errands.length, memory: run.memory, daily: run.daily, payMul: run.payMul, glassMul: run.glassMul });
+      wisps: run.wisps, rings: run.rings, wispPay: run.R.wispPay || 0, flowPeak: run.flowPeak, flowShards: run.flowShards, perks: run.R, errandsDone: run.errands.filter(function (e) { return e.done; }).map(function (e) { return e.id; }), errandsTotal: run.errands.length, memory: run.memory, daily: run.daily, payMul: run.payMul, glassMul: run.glassMul });
     $('#app').classList.remove('boon'); run.picking = false;
     Game.persist(); run.res = res; clearInput();
     if (extracted) { Sfx.extract(); parts.emit(60, run.p.x, run.p.y + 1, run.p.z, { color: 0xffd774, speed: 5, life: 1.2, size: 0.7, g: 1 }); buzz([20, 40, 20]); }
@@ -88,7 +90,7 @@
     hudPips(true); $('#h-flow').className = ''; $('#h-flow').firstChild.style.width = '0%'; $('#h-floats').innerHTML = '';
   }
   function floater(text, cls) { var box = $('#h-floats'); if (box.children.length > 3) box.removeChild(box.firstChild); var e = document.createElement('div'); e.className = 'fl ' + (cls || ''); e.textContent = text; box.appendChild(e); setTimeout(function () { if (e.parentNode) e.parentNode.removeChild(e); }, 1100); }
-  function gain(sec) { run.left = Math.min(run.day, run.left + sec); floater('+' + (Math.round(sec * 10) / 10) + ' s', 'up'); }
+  function gain(sec) { run.left += sec; if (run.left > run.day) run.day = run.left; floater('+' + (Math.round(sec * 10) / 10) + ' s', 'up'); }
   function addFlow(x) {
     run.flow = Math.min(1, run.flow + x * (run.R.flowGain || 1)); run.flowT = 2.4 * (run.R.flowHold || 1);
     if (run.flow >= 1 && !run.flowOn) { run.flowOn = true; run.flowPeak = 1; Sfx.levelUp(); floater('Flow', 'flow'); buzz(15); hintOnce('flow', 'Flow', 'Keep moving: you run faster and star-glass is worth more while it lasts.'); }
@@ -141,7 +143,7 @@
     var r = app.getBoundingClientRect(), x = e.clientX, y = e.clientY, kind;
     if (inRect($('#b-dive'), x, y, 8)) kind = 'dive';
     else if (inRect($('#b-crouch'), x, y, 8)) kind = 'crouch';
-    else if (x - r.left < r.width * 0.5) kind = 'joy';
+    else if ((x - r.left < r.width * 0.5) !== !!opt('lefty', false)) kind = 'joy';   // the running thumb's half: the left, unless they asked for the right
     else if (y - r.top > r.height * 0.6 || inRect($('#b-jump'), x, y, 30)) kind = 'jump';   // the lower right is Jump
     else kind = 'look';                                                                       // the sky is the camera
     if (kind === 'joy') { for (var id in ptr) if (ptr[id].kind === 'joy') { kind = 'look'; break; } }
@@ -236,7 +238,7 @@
         var dx = sh.x - P.x, dz = sh.z - P.z; if (dx > 12 || dx < -12 || dz > 12 || dz < -12) continue;
         var dy = sh.y - (P.y + 0.9), d2 = dx * dx + dy * dy + dz * dz;
         if (d2 < r2 || d2 < 1.7) {
-          sh.taken = true; run.shards++; run.streak = run.streakT > 0 ? run.streak + 1 : 0; run.streakT = 1.6; run.left = Math.min(run.day, run.left + run.R.glassTime * (run.flowOn ? 1.5 : 1)); addFlow(0.045 + Math.min(0.05, run.streak * 0.006));
+          sh.taken = true; run.shards++; run.streak = run.streakT > 0 ? run.streak + 1 : 0; run.streakT = 1.6; run.left += run.R.glassTime * (run.flowOn ? 1.5 : 1); if (run.left > run.day) run.day = run.left; if (run.flowOn) run.flowShards++; addFlow(0.045 + Math.min(0.05, run.streak * 0.006));
           Sfx.glass(run.streak); parts.emit(7, sh.x, sh.y, sh.z, { color: 0x8ff5e6, speed: 2.6, life: 0.5, size: 0.55 });
         } else if (d2 < r2 * 5) { var pull = STEP * 11 / Math.sqrt(d2); sh.x -= dx * pull; sh.y -= dy * pull; sh.z -= dz * pull; }
       }
@@ -287,13 +289,14 @@
     if (P.y < T.killY && !run.over) respawn();
     if (run.left <= 15 && run.left > 0) { run.tickT -= dt; if (run.tickT <= 0) { run.tickT = 1; Sfx.tick(); } }
     if (run.left <= 0 && !run.over) { run.left = 0; toast('Night fell', 'Half of what you carried is lost in the dark.', 2.6); endRun(false); return; }
+    if (!run.toldE && run.started && run.hint === 0 && save.stats.runs >= 2 && time - run.t0 > 4.2 && toastT <= 0 && run.errands.length) { run.toldE = true; toast('Errands', run.errands.map(function (e) { return e.name; }).join(' \u00b7 '), 4.2); }
     // say what this climber can do that the plain kit cannot
-    if (!run.told && run.started && run.hint === 0 && time - run.t0 > 4.5 && toastT <= 0) { run.told = true; var mv = run.R.moves.map(function (k) { return D.MOVE_TEXT[k][0]; }); if (mv.length) toast(D.byId[save.active].name, mv.join(' \u00b7 '), 3.2); }
-    // first-run hints
-    if (run.hint) { run.hintT += dt;
-      if (run.hint === 1 && run.hintT > 4) { toast('Left thumb runs', 'Right thumb jumps. Drag the sky to look around.', 3.6); run.hint = 2; }
-      else if (run.hint === 2 && run.hintT > 10) { toast('Push into a ledge', 'to pull yourself up. Jump at a wall, then jump again, to kick off it.', 4); run.hint = 3; }
-      else if (run.hint === 3 && run.beacons > 0 && run.hintT > 16) { toast('Stand in the gate', 'to go home with what you carry.', 3.4); run.hint = 0; } }
+    if (!run.told && (run.toldE || save.stats.runs < 2) && run.started && run.hint === 0 && time - run.t0 > 9 && toastT <= 0) { run.told = true; var mv = run.R.moves.map(function (k) { return D.MOVE_TEXT[k][0]; }); if (mv.length) toast(D.byId[save.active].name, mv.join(' \u00b7 '), 3.2); }
+    // the first two expeditions are talked through, one thing at a time, each when it is needed
+    if (run.hint) { run.hintT += dt; var sp0 = T.spawn, moved = Math.abs(P.x - sp0.x) + Math.abs(P.z - sp0.z);
+      if (run.hint === 1 && run.hintT > 3.4) { if (moved < 4) { if (toastT <= 0) toast('Left thumb runs', 'Right thumb jumps: hold it for height. Drag the sky to look around.', 3.6); } else run.hint = 2; }
+      else if (run.hint === 2 && toastT <= 0) { toast('Follow a teal marker', 'Each leads to a beacon. Jump the gaps, and push into a ledge to pull yourself up.', 4.4); run.hint = 3; }
+      else if (run.hint === 3 && run.beacons > 0 && !run.picking && run.offerT <= 0 && toastT <= 0) { toast('Now the gate', 'Stand in it to go home with what you carry. Or light more first: every beacon makes the haul worth more.', 5); run.hint = 0; } }
     dayT = 0.03 + 0.93 * Math.pow(1 - Math.max(0, run.left) / run.day, 0.85); Sfx.setDay(1 - run.left / run.day);
   }
 
@@ -355,20 +358,29 @@
     { id: 'dusk', name: 'Long dusk', text: 'Thirty more seconds of daylight, now.', can: function () { return true; }, apply: function (r) { r.day += 30; r.left += 30; } },
     { id: 'wind', name: 'Second wind', text: 'Your next fall costs nothing.', can: function (r) { return r.saves < 2; }, apply: function (r) { r.saves += 1; } },
     { id: 'glassy', name: 'Hourglass', text: 'Each star-glass is worth another quarter-second.', can: function () { return true; }, apply: function (r) { r.R.glassTime += 0.25; } },
-    { id: 'gilt', name: 'Gilded hands', text: 'Bring home 20% more stardust.', can: function () { return true; }, apply: function (r) { r.R.dust += 0.2; } },
+    { id: 'gilt', name: 'Gilded hands', text: 'Bring home 10% more stardust.', can: function (r) { return r.R.dust < (D.DUST_CAP || 0.4); }, apply: function (r) { r.R.dust += 0.1; } },
     { id: 'river', name: 'Riverstep', text: 'Flow builds half again as fast and lasts longer.', can: function (r) { return (r.R.flowGain || 1) < 2; }, apply: function (r) { r.R.flowGain = (r.R.flowGain || 1) + 0.5; r.R.flowHold = (r.R.flowHold || 1) + 0.4; } },
     { id: 'ward', name: 'Lantern ward', text: 'The next two wisps that touch you take nothing.', can: function () { return T.wisps.length > 0; }, apply: function (r) { r.guard += 2; } }];
+  function knownMoves() {
+    var k = {}; function take(f) { if (f && f.move) k[f.move] = 1; }
+    Object.keys(save.climbers).forEach(function (id) { var c = D.byId[id]; if (!c) return; c.kit.forEach(take); c.stars.slice(0, save.climbers[id].stars).forEach(take); });
+    Object.keys(save.relics).forEach(function (id) { var r = D.byId[id]; if (r) r.fx.forEach(take); });
+    return k;
+  }
   function offerBoons() {
-    var pool = BOONS.filter(function (b) { return b.can(run) && run.boons.indexOf(b.name) < 0; }), picks = [], moves = pool.filter(function (b) { return b.move; });
+    // A beacon can teach one move per expedition, and only a move someone in your company already knows: a wider
+    // roster means a wider draft, and a boon never replaces having the climber.
+    var known = knownMoves(), pool = BOONS.filter(function (b) { return b.can(run) && run.boons.indexOf(b.name) < 0; }), picks = [];
+    var moves = run.moveBoon ? [] : pool.filter(function (b) { return b.move && known[b.id]; }), rest = pool.filter(function (b) { return !b.move; });
     if (moves.length) picks.push(moves[Math.floor(Math.random() * moves.length)]);
-    while (picks.length < 3 && picks.length < pool.length) { var b = pool[Math.floor(Math.random() * pool.length)]; if (picks.indexOf(b) < 0) picks.push(b); }
+    while (picks.length < 3 && picks.length < rest.length + (moves.length ? 1 : 0)) { var b = rest[Math.floor(Math.random() * rest.length)]; if (picks.indexOf(b) < 0) picks.push(b); }
     if (!picks.length) return;
     picks.sort(function () { return Math.random() - 0.5; });
     var box = $('#bn-cards'); box.innerHTML = '';
     picks.forEach(function (b) {
       var e = document.createElement('button'); e.type = 'button'; e.className = 'bn-card' + (b.move ? ' move' : '');
       var h = document.createElement('b'), tg = document.createElement('em'), tx = document.createElement('span'); h.textContent = b.name; tg.textContent = b.move ? 'Move' : 'Boon'; tx.textContent = b.text; e.appendChild(h); e.appendChild(tg); e.appendChild(tx);
-      e.addEventListener('click', function () { if (!run || !run.picking) return; b.apply(run); run.boons.push(b.name); run.picking = false; app.classList.remove('boon'); run.p.stam = S.pipCount(run.cfg); syncButtons(); hudPips(true); Sfx.levelUp(); buzz(20); clearInput(); lastTs = 0; toast(b.name, 'Yours until you are home.', 2); });
+      e.addEventListener('click', function () { if (!run || !run.picking) return; b.apply(run); run.boons.push(b.name); if (b.move) run.moveBoon = true; run.picking = false; app.classList.remove('boon'); run.p.stam = S.pipCount(run.cfg); syncButtons(); hudPips(true); Sfx.levelUp(); buzz(20); clearInput(); lastTs = 0; toast(b.name, 'Yours until you are home.', 2); });
       box.appendChild(e);
     });
     run.picking = true; app.classList.add('boon'); clearInput();
@@ -476,7 +488,7 @@
   }
 
   /* ---------------- frame ---------------- */
-  var lastTs = 0, slow = 0, curT = 0.5;
+  var lastTs = 0, qT = 0, qN = 0, qBad = 0, curT = 0.5;
   function resize() { var w = app.clientWidth, h = app.clientHeight; if (!w || !h || !camera) return; G.resize(w, h); camera.aspect = w / h; camera.fov = w / h < 0.75 ? 62 : w / h < 1.2 ? 54 : 46; camera.updateProjectionMatrix(); curShift = -1; }
   function frame(ts) {
     requestAnimationFrame(frame);
@@ -498,8 +510,8 @@
     env.setTime(curT); env.update(dt, camera, focus, T.seaY); G.fxUpdate(W, dt, camera, time); shardFx.update(time); parts.update(dt, app.clientHeight * G.pr);
     G.renderer.render(scene, camera);
     // if the phone cannot keep up, give back some resolution
-    if (raw > 0.03) slow++; else if (slow > 0) slow -= 0.25;
-    if (slow > 90 && G.pr > 1.25) { G.setQuality(G.pr - 0.25); slow = 0; }
+    qT += raw; qN++;
+    if (qT >= 2.5) { var ms = qT / qN * 1000; qT = 0; qN = 0; if (ms > 21 && !paused) { if (++qBad >= 2 && G.tier < 3) { qBad = 0; G.setTier(G.tier + 1, env); try { store && store.setItem('shmoove-q', String(G.tier)); } catch (e) { /* fine */ } } } else qBad = 0; }
   }
 
   /* ---------------- boot ---------------- */
@@ -508,11 +520,18 @@
     scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(62, 0.5, 0.25, 900); Game.scene = scene; Game.camera = camera;
     env = new G.Env(scene, {}); parts = G.makeParticles(scene, 520); blob = G.blobShadow(scene);
     heroLight = new THREE.PointLight(0xffe2a0, 0, 16, 1.6); scene.add(heroLight);
+    var q0 = 0; try { q0 = parseInt(store && store.getItem('shmoove-q'), 10) || 0; } catch (e) { q0 = 0; } if (q0 > 0) G.setTier(Math.min(3, q0), env);
+    // a phone under memory pressure can take the drawing context away; three.js rebuilds it, we stop the clock meanwhile
+    canvas.addEventListener('webglcontextlost', function () { if (Game.mode === 'play' && run && !run.over) setPaused(true); }, false);
+    canvas.addEventListener('webglcontextrestored', function () { resize(); lastTs = 0; }, false);
     resize(); if (window.ResizeObserver) new ResizeObserver(resize).observe(app); window.addEventListener('resize', resize); window.addEventListener('orientationchange', resize);
     Sfx.setMuted(!!save.mute);
     G.load(function (f) { $('#l-bar').firstChild.style.width = Math.round(f * 100) + '%'; }).then(function () {
-      G.makeThumbs(); resize(); setWorld(HOME_SEED, 0); env.setTime(0.52); goHome(); requestAnimationFrame(frame);
-      if (Game.on.ready) Game.on.ready();
+      G.makeThumbs(); resize(); setWorld(HOME_SEED, 0, 'dawn'); env.setTime(0.52); requestAnimationFrame(frame);
+      if (save.stats.runs === 0 && save.pulls === 0 && !save.tutorial) {   // a first visit plays before it reads a menu
+        setHero(save.active); $('#l-bar').style.display = 'none'; $('#l-msg').textContent = 'A ruin in the sky, a sun going down, and a lamplighter with a job to finish.';
+        var bb = $('#b-begin'); bb.hidden = false; bb.addEventListener('click', function () { Sfx.unlock(); Sfx.ui(); save.tutorial = 1; Game.persist(); startRun({ first: true }); if (Game.on.ready) Game.on.ready(); });
+      } else { goHome(); if (Game.on.ready) Game.on.ready(); }
     }).catch(function (err) { $('#l-msg').textContent = 'The islands would not load. Check your connection and open the game again.'; if (window.console) console.error(err); });
   }
   $('#b-pause').addEventListener('click', function () { if (Game.mode === 'play' && run && !run.over) { Sfx.ui(); setPaused(true); } });

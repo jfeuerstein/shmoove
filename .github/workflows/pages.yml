@@ -37,3 +37,6 @@ jobs:
       - run: node tests/bot.js 120
       - run: node tests/gacha.js
       - run: node tests/vaults.js
+      - run: node tests/files.js
+      - run: npm install --no-save playwright && npx playwright install --with-deps chromium
+      - run: node tests/smoke.js

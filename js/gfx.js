@@ -128,7 +128,14 @@
     x.fillStyle = g; x.fillRect(0, 0, 64, 64); var t = new THREE.CanvasTexture(c); return t;
   }
   G.resize = function (w, h) { if (renderer) renderer.setSize(w, h, false); };
-  G.setQuality = function (q) { G.pr = Math.max(1, Math.min(window.devicePixelRatio || 1, q)); renderer.setPixelRatio(G.pr); };
+  // Four steps of quality. 0 is everything; each step down gives back the costliest thing left.
+  G.tier = 0;
+  G.setTier = function (n, env) {
+    G.tier = Math.max(0, Math.min(3, n)); var dpr = window.devicePixelRatio || 1;
+    G.pr = Math.min(dpr, [2, 1.5, 1.5, 1.25][G.tier]); renderer.setPixelRatio(G.pr);
+    if (env) { var sh = env.sun.shadow, size = G.tier >= 2 ? 1024 : 2048; if (sh.mapSize.x !== size) { sh.mapSize.set(size, size); if (sh.map) { sh.map.dispose(); sh.map = null; } }
+      env.sun.castShadow = G.tier < 3; env.puffs.count = G.tier >= 2 ? 80 : 150; }
+  };
 
   /* ---------------- sky, sea, light: one Env per scene ---------------- */
   var NOISE = 'float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);} float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);} float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*vn(p);p=p*2.03+vec2(17.,9.);a*=.5;}return s;}';

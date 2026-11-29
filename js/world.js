@@ -4,7 +4,7 @@
 (function (root) {
   'use strict';
 
-  var CELL = 34, SLAB = 3;
+  var CELL = 34, SLAB = 3, ISLET_GAP = 8;                     // an islet vault sits this far out: past a plain jump even with a tailwind
   var TIERS = [
     { cols: 3, rows: 3, drop: 1, beacons: 3, vaults: 2, rise: [1.2, 3.0], gap: 2.4, rings: 1, drafts: 1, wisps: 0, caches: 1, ferries: 0, chains: 0 },
     { cols: 4, rows: 3, drop: 2, beacons: 4, vaults: 3, rise: [1.6, 4.0], gap: 2.6, rings: 3, drafts: 3, wisps: 2, caches: 1, ferries: 0, chains: 0 },
@@ -140,6 +140,10 @@
     var others = T.isles.filter(function (a) { return !a.hub; }); others.forEach(function (a) { a.key = a.depth + R() * 0.9; }); others.sort(function (p, q) { return q.key - p.key; });
     var nB = Math.min(P.beacons, Math.max(1, others.length - 1)), nV = Math.min(P.vaults, others.length - nB);
     others.forEach(function (a, n) { a.kind = n < nB ? 'beacon' : n < nB + nV ? 'vault' : 'ruin'; });
+    if (opts.near) {                                            // a first expedition: put one beacon a single bridge from the gate
+      var d1 = others.filter(function (a) { return a.depth === 1 && a.kind !== 'beacon'; })[0], sw = others.filter(function (a) { return a.kind === 'beacon'; }).sort(function (p, q) { return p.depth - q.depth; })[0];
+      if (d1 && sw && sw.depth > 1) { var kk = d1.kind; d1.kind = 'beacon'; sw.kind = kk; }
+    }
     function frame(a, rot) {
       var cs = [1, 0, -1, 0][rot & 3], sn = [0, 1, 0, -1][rot & 3];
       return {
@@ -192,14 +196,15 @@
           for (k = 1; k <= 3; k++) F.shard(1.5, Hc * k / 3.4, 0);
           p = F.pt(-1.9, 0); q = F.pt(1.5, 0);
           T.vaults.push({ x: p[0], y: a.h + Hc, z: p[1], kind: kind, open: false, isle: a.i, rot: rot });
+          q = F.pt(3.4, 0); memSpots.push({ x: q[0], y: a.h + Hc + 1.9, z: q[1], at: 'fin' }); q = F.pt(1.5, 0);
           T.chimneys.push({ x: q[0], z: q[1], y: a.h, top: a.h + Hc, ux: F.pt(1, 0)[0] - F.pt(0, 0)[0], uz: F.pt(1, 0)[1] - F.pt(0, 0)[1] });
         } else if (kind === 'pillar') {                       // too tall for a plain jump and grab
-          F.box(-1.4, 1.4, -1.4, 1.4, 0, 5.2, 'tower');
-          F.box(-4.6, -3.6, -4.6, -3.6, 0, 2.6, 'pillar'); F.box(3.6, 4.6, 3.6, 4.6, 0, 1.5, 'pillar');
-          F.shard(-4.1, 3.7, -4.1); F.shard(0, 3.2, 2.4); F.shard(0, 3.2, -2.4);
+          F.box(-1.4, 1.4, -1.4, 1.4, 0, 5.2, 'tower');           // nothing stands near it: any footing here would be a way up
+          F.decor('tile', -3.4, 0, -3.4, 0); F.decor('tileBroken', 3.4, 0, 3.4, 1); F.decor('candles', 3.2, 0, -3.2, 2);
+          F.shard(-3.4, 1.2, -3.4); F.shard(0, 3.2, 2.4); F.shard(0, 3.2, -2.4);
           p = F.pt(0, 0); T.vaults.push({ x: p[0], y: a.h + 5.2, z: p[1], kind: kind, open: false, isle: a.i, rot: rot });
         } else {                                              // an islet across a gap too wide for a plain jump
-          var d = pick(fs), G = 7.2, hx = DIRS[d][0], hz = DIRS[d][1], ex = a.cx + hx * a.hw, ez = a.cz + hz * a.hd, hI = a.h - 0.4;
+          var d = pick(fs), G = ISLET_GAP, hx = DIRS[d][0], hz = DIRS[d][1], ex = a.cx + hx * a.hw, ez = a.cz + hz * a.hd, hI = a.h - 0.4;
           a.reserved[d] = true;
           var ix = ex + hx * (G + 2.3), iz = ez + hz * (G + 2.3);
           solid(ix - 2.3, ix + 2.3, iz - 2.3, iz + 2.3, hI - 2.2, hI, 'islet', { islet: true });
@@ -219,12 +224,12 @@
           var sp = F.box(-0.8, 0.8, -0.8, 0.8, 0, 0.24, 'spring', { spring: true }); T.springs.push(sp);
           F.box(2.6, 5.0, -1.2, 1.2, 5.2, 6.0, 'pad'); F.box(-5.0, -2.6, -1.2, 1.2, 6.6, 7.4, 'pad');
           for (k = 0; k < 3; k++) { F.shard(0, 3 + k * 1.8, 0); F.shard(3.8, 7.1, -0.7 + k * 0.7); F.shard(-3.8, 8.5, -0.7 + k * 0.7); }
-          p = F.pt(-3.8, 0); memSpots.push({ x: p[0], y: a.h + 9.3, z: p[1] });
+          p = F.pt(-3.8, 0); memSpots.push({ x: p[0], y: a.h + 9.3, z: p[1], at: 'spring' });
         } else if (kindR === 'obelisks') {                    // a rising row of stones, and a ring above the last that throws you at the sky
           for (k = 0; k < 4; k++) { F.box(-4.3 + k * 2.6, -2.9 + k * 2.6, -0.7, 0.7, 0, 1.1 * (k + 1), 'pillar'); F.shard(-3.6 + k * 2.6, 1.1 * (k + 1) + 1.2, 0); }
           p = F.pt(4.2, 0); T.rings.push({ x: p[0], y: a.h + 6.6, z: p[1], up: true, hit: false });
           for (k = 0; k < 5; k++) F.shard(4.2, 8.2 + k * 1.2, 0);
-          memSpots.push({ x: p[0], y: a.h + 14.6, z: p[1] });
+          memSpots.push({ x: p[0], y: a.h + 14.6, z: p[1], at: 'ring' });
         } else if (kindR === 'rotunda') {                     // a square walk on four posts, a spring in the middle to reach it
           sp0 = F.box(-0.8, 0.8, -0.8, 0.8, 0, 0.24, 'spring', { spring: true }); T.springs.push(sp0);
           for (k = 0; k < 4; k++) { var qx = k & 1 ? 1 : -1, qz = k & 2 ? 1 : -1; F.box(qx * 3.6 - 0.6, qx * 3.6 + 0.6, qz * 3.6 - 0.6, qz * 3.6 + 0.6, 0, 3.3, 'pillar'); }
@@ -258,6 +263,7 @@
       u += 2.1; var ix = ex + hx * (u + 1.8), iz = ez + hz * (u + 1.8); y += 0.3;
       solid(ix - 1.8, ix + 1.8, iz - 1.8, iz + 1.8, y - 2, y, 'islet', { islet: true });
       T.vaults.push({ x: ix + hx * 0.5, y: y, z: iz + hz * 0.5, kind: 'cache', open: false, isle: a.i, rot: (d + 1) & 3 });
+      memSpots.push({ x: ix - hx * 0.9 + hz * 1.1, y: y + 1.2, z: iz - hz * 0.9 + hx * 1.1, at: 'cache' });
     });
 
     /* ---- lobes on free corners, so islands are not plain rectangles; and loose dressing ---- */
@@ -287,14 +293,17 @@
         T.drafts.push({ x: L.x, z: L.z, y0: a.h, y1: a.h + 13, r: 1.7 }); decor('grate', L.x, a.h, L.z, 0);
         var px = L.x + L.sx * 3.4, pz = L.z + L.sz * 3.4; solid(px - 1.4, px + 1.4, pz - 1.4, pz + 1.4, a.h + 9.8, a.h + 10.6, 'pad');
         for (k = 0; k < 4; k++) shard(L.x + Math.cos(k * 1.6) * 0.7, a.h + 3 + k * 2.2, L.z + Math.sin(k * 1.6) * 0.7);
-        shard(px - 0.6, a.h + 11.7, pz); shard(px + 0.6, a.h + 11.7, pz); memSpots.push({ x: px, y: a.h + 12.6, z: pz });
+        shard(px - 0.6, a.h + 11.7, pz); shard(px + 0.6, a.h + 11.7, pz); memSpots.push({ x: px, y: a.h + 12.6, z: pz, at: 'thermal' });
       } else if (R() < 0.6) { var dk = pick(['rubble', 'urn', 'crates', 'candles']); decor(dk, L.x, a.h, L.z, Math.floor(R() * 4)); if (dk === 'urn' || dk === 'crates') solid(L.x - 0.37, L.x + 0.37, L.z - 0.37, L.z + 0.37, a.h, a.h + 0.75, 'prop'); }
     });
 
     /* ---- wisps that walk the rims ---- */
     var nW = Math.round(P.wisps * (opts.wispMul || 1));
     for (var wi = 0; wi < nW && others.length; wi++) {
-      var wa = others[Math.floor(R() * others.length)], wd = Math.floor(R() * 4), whx = DIRS[wd][0], whz = DIRS[wd][1];
+      var wa = others[Math.floor(R() * others.length)], wd = Math.floor(R() * 4), wn = 0;
+      while (wn < 4 && wa.mouth[wd] != null) { wd = (wd + 1) & 3; wn++; }   // never on a side where a bridge lands: you could not see it coming
+      if (wn === 4) { T.wisps.push({ x: wa.cx, y: wa.h + 1.0, z: wa.cz, orbit: Math.min(wa.hw, wa.hd) - 1.6, speed: r(1.6, 2.4), phase: R() * 6.283, alive: true }); continue; }
+      var whx = DIRS[wd][0], whz = DIRS[wd][1];
       T.wisps.push({ x: wa.cx + whx * (wa.hw - 1.5), y: wa.h + 1.0, z: wa.cz + whz * (wa.hd - 1.5), ax: whz ? 1 : 0, az: whx ? 1 : 0, range: (whz ? wa.hw : wa.hd) - 2.6, speed: r(1.6, 2.6), phase: R() * 6.283, alive: true });
     }
 
@@ -307,7 +316,10 @@
 
     /* ---- one memory, somewhere that takes a little finding ---- */
     if (!memSpots.length && T.beacons.length) { var mb = T.beacons[Math.floor(R() * T.beacons.length)]; memSpots.push({ x: mb.x, y: mb.y + 3.2, z: mb.z }); }
-    T.memory = memSpots.length ? memSpots[Math.floor(R() * memSpots.length)] : null; if (T.memory) T.memory.taken = false;
+    T.rings.forEach(function (g, n) { if (!g.up && n % 4 === 0) memSpots.push({ x: g.x, y: g.y + 2.6, z: g.z, at: 'bridge' }); });   // high over a bridge, above the line of rings
+    var kinds = []; memSpots.forEach(function (m) { if (kinds.indexOf(m.at || 'beacon') < 0) kinds.push(m.at || 'beacon'); });
+    var mk = kinds[Math.floor(R() * kinds.length)], of = memSpots.filter(function (m) { return (m.at || 'beacon') === mk; });
+    T.memory = of.length ? of[Math.floor(R() * of.length)] : null; if (T.memory) T.memory.taken = false;
 
     var minH = 1e9, maxH = -1e9; T.isles.forEach(function (a) { minH = Math.min(minH, a.h); maxH = Math.max(maxH, a.h); });
     T.minH = minH; T.maxH = maxH; T.seaY = minH - 16; T.killY = minH - 13; T.hub = hubIsle.i;
@@ -316,6 +328,6 @@
     return T;
   }
 
-  var api = { Isles: Isles, TIERS: TIERS, CELL: CELL, SLAB: SLAB };
+  var api = { Isles: Isles, TIERS: TIERS, CELL: CELL, SLAB: SLAB, ISLET_GAP: ISLET_GAP };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.World = api;
 })(typeof window !== 'undefined' ? window : this);

@@ -40,11 +40,17 @@ want('islet, air jump', islet(cfg(['airJump'], 1), (p, st, edge) => ({ jump: p.g
 want('islet, glide', islet(cfg(['glide']), (p, st, edge) => ({ jump: p.grounded ? edge : p.state === 'glide' ? st.t - st.re < 0.75 : !(st.apex && !st.re && (st.re = st.t)) && !(st.re && st.t - st.re < 0.05) })), true);   // glide, then let go over the islet
 want('islet, dive', islet(cfg(['dive']), (p, st, edge) => ({ jump: edge || !p.grounded, dive: st.apex })), true);
 want('islet, long jump', islet(cfg(['slide']), (p, st, edge) => ({ crouch: p.grounded && st.t > 0.55, jump: (p.grounded && edge) || !p.grounded })), true);
+// a tailwind must not be enough: flow, a boon and a relic can stack to about +25% run speed
+{ const fast = cfg(); fast.t.runSpeed *= 1.25; fast.t.maxSpeed *= 1.25; want('islet, plain jump at +25% speed', islet(fast, hop), false); }
 const press = (p, st) => p.grounded && st.t > 0.3 && Math.round(st.t * 120) % 30 < 20;
 want('pillar, plain jump', pillar(cfg(), (p, st) => ({ jump: p.grounded ? press(p, st) : true })), false);
 want('pillar, air jump', pillar(cfg(['airJump'], 1), (p, st, v) => { const near = p.x - v.x < 3.6; return { mx: near ? (st.re && st.t - st.re > 0.1 ? -1 : 0) : -1, jump: near && (p.grounded ? press(p, st) : !(st.apex && !st.re && (st.re = st.t)) && !(st.re && st.t - st.re < 0.05)) }; }), true);   // straight up, again at the top, then in
 want('pillar, high jump', pillar(cfg(['highJump']), (p, st, v) => { const near = p.x - v.x < 1.95; return { mx: near ? (p.grounded ? 0 : -1) : -1, crouch: near && p.grounded, jump: near && (p.grounded ? st.t > (st.c = st.c || st.t + 0.5) : true) }; }), true);
 want('pillar, wall climb', pillar(cfg(['climb'], 2), (p, st) => ({ jump: p.grounded ? press(p, st) : p.state !== 'climb' && p.state !== 'wall' })), true);
+// nothing near a pillar vault to step up from: a 2.6 m block beside it once made the tower a two-jump climb for anyone
+{ let bad = 0, n = 0; for (let s = 1; s < 200; s++) for (let t = 0; t < 5; t++) { const T = Wd.Isles(s * 31 + t, t); T.vaults.filter(v => v.kind === 'pillar').forEach(v => { n++; const a = T.isles[v.isle];
+    T.solids.forEach(q => { if (q.c === 'isle' || q.c === 'prop' || q.c === 'pad' && q.y1 > a.h + 8) return; const dx = Math.max(q.x0 - v.x, 0, v.x - q.x1), dz = Math.max(q.z0 - v.z, 0, v.z - q.z1), top = q.y1 - a.h; if (Math.hypot(dx, dz) < 7 && Math.hypot(dx, dz) > 0.1 && top > 0.9 && top < 5.1) bad++; }); }); }
+  want('pillar vaults with a step nearby (of ' + n + ')', bad > 0, false); }
 // every climber on the banner can open at least one kind of vault beyond the chimney
 D.CLIMBERS.filter(c => c.id !== 'pip').forEach(c => { const mv = c.kit.filter(f => f.move).map(f => f.move); const okIslet = mv.some(m => ['airJump', 'glide', 'dive', 'slide'].includes(m)), okPillar = mv.some(m => ['airJump', 'highJump', 'climb', 'chain', 'stomp'].includes(m)); if (!okIslet && !okPillar) { fails++; console.log('FAIL', c.id, 'opens nothing new'); } });
 console.log('fails', fails); if (fails) process.exitCode = 1;

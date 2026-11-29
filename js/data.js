@@ -38,7 +38,14 @@
     wispPay: function (v) { return 'Wisps pay ' + pct(v) + ' more'; },
     wispGuard: function (v) { return 'First ' + (v > 1 ? v + ' wisp stings each run cost nothing' : 'wisp sting each run costs nothing'); },
     flowGain: function (v) { return 'Flow builds ' + pct(v) + ' faster'; },
-    flowHold: function (v) { return 'Flow lasts ' + pct(v) + ' longer'; }
+    flowHold: function (v) { return 'Flow lasts ' + pct(v) + ' longer'; },
+    // what a climber is for: these only come from who is leading, never from a boon
+    beaconPay: function (v) { return 'Beacons pay ' + pct(v) + ' more stardust'; },
+    errandPay: function (v) { return 'Errands pay ' + pct(v) + ' more'; },
+    duskPay: function (v) { return 'Daylight left at the gate pays ' + (v >= 1 ? 'double' : pct(v) + ' more'); },
+    glassPay: function (v) { return 'Star-glass pays ' + pct(v) + ' more stardust'; },
+    ringPay: function (v) { return 'Boost rings pay ' + pct(v) + ' more'; },
+    flowPay: function (v) { return 'Star-glass taken in flow counts ' + pct(v) + ' more again'; }
   };
   function pct(v) { return Math.round(v * 100) + '%'; }
   function num(v) { return (Math.round(v * 10) / 10).toString(); }
@@ -48,39 +55,39 @@
   var CLIMBERS = [
     { id: 'pip', model: 'sminion', rarity: 3, name: 'Pip', title: 'The Lamplighter', tint: '#f2b45a',
       line: 'Lit the lamps of the lower stair for three hundred years. Nobody told him the stair had fallen.',
-      kit: [{ magnet: 0.6 }, { coyote: 0.05 }], aura: { beaconTime: 3 },
+      kit: [{ magnet: 0.6 }, { coyote: 0.05 }, { beaconPay: 0.3 }], aura: { beaconTime: 3 },
       stars: [{ day: 6 }, { run: 0.04 }, { move: 'slide' }, { glassTime: 0.1 }, { move: 'airJump' }] },
     { id: 'kestrel', model: 'rogue', rarity: 4, name: 'Kestrel', title: 'Roof-runner', tint: '#3fbf7f',
       line: 'She has never once taken the stairs.',
-      kit: [{ move: 'dive' }, { move: 'slide' }], aura: { flowGain: 0.15 },
+      kit: [{ move: 'dive' }, { move: 'slide' }, { ringPay: 1.5 }], aura: { flowGain: 0.15 },
       stars: [{ diveBoost: 1 }, { run: 0.04 }, { air: 0.15 }, { dust: 0.08 }, { move: 'airJump' }] },
     { id: 'wren', model: 'hood', rarity: 4, name: 'Wren', title: 'Night Courier', tint: '#22c58b',
       line: 'Carries letters between islands that no longer have anyone to read them.',
-      kit: [{ move: 'slide' }, { move: 'chain' }], aura: { run: 0.03 },
+      kit: [{ move: 'slide' }, { move: 'chain' }, { errandPay: 0.5 }], aura: { run: 0.03 },
       stars: [{ run: 0.04 }, { jump: 0.05 }, { coyote: 0.05 }, { day: 8 }, { move: 'dive' }] },
     { id: 'bram', model: 'barb', rarity: 4, name: 'Bram', title: 'Bear of the Stair', tint: '#6fa8dc',
       line: 'Does not climb the ruin so much as argue with it.',
-      kit: [{ move: 'stomp' }, { move: 'highJump' }], aura: { fallCost: -2 },
+      kit: [{ move: 'stomp' }, { move: 'highJump' }, { vault: 0.25 }], aura: { fallCost: -2 },
       stars: [{ jump: 0.05 }, { fallCost: -2 }, { vault: 0.2 }, { jump: 0.05 }, { move: 'chain' }] },
     { id: 'garrick', model: 'swar', rarity: 4, name: 'Garrick', title: 'The Old Guard', tint: '#c8552f',
       line: 'Still holds the wall. The wall is mostly gone. He holds what is left.',
-      kit: [{ move: 'climb' }, { pips: 2 }], aura: { wispGuard: 1 },
+      kit: [{ move: 'climb' }, { pips: 1 }, { wispPay: 0.75 }], aura: { wispGuard: 1 },
       stars: [{ pips: 1 }, { grip: 0.3 }, { beaconTime: 4 }, { pips: 1 }, { move: 'stomp' }] },
     { id: 'tatter', model: 'srogue', rarity: 4, name: 'Tatter', title: 'Gravecloak', tint: '#b8324e',
       line: 'Light enough that the wind forgets to drop him.',
-      kit: [{ move: 'airJump' }, { pips: 1 }, { grip: 0.3 }], aura: { magnet: 0.4 },
+      kit: [{ move: 'airJump' }, { pips: 1 }, { grip: 0.3 }, { glassPay: 0.25 }], aura: { magnet: 0.4 },
       stars: [{ air: 0.15 }, { magnet: 0.4 }, { pips: 1 }, { glassTime: 0.1 }, { move: 'glide' }] },
     { id: 'seraphine', model: 'mage', rarity: 5, name: 'Seraphine', title: 'Star-Reader', tint: '#8f7bff',
       line: 'Reads the sky like a letter addressed to her. She says it is good news.',
-      kit: [{ move: 'glide' }, { move: 'airJump' }, { pips: 1 }], aura: { ringTime: 0.5 },
+      kit: [{ move: 'glide' }, { move: 'airJump' }, { duskPay: 1 }], aura: { ringTime: 0.5 },
       stars: [{ glideSink: -0.5 }, { day: 10 }, { pips: 1 }, { glideSink: -0.5 }, { move: 'dive' }] },
     { id: 'aurelian', model: 'knight', rarity: 5, name: 'Aurelian', title: 'Dawn Warden', tint: '#ffcf4a',
       line: 'Swore to keep the first light. Has not been late for a sunrise since.',
-      kit: [{ move: 'stomp' }, { move: 'highJump' }, { move: 'chain' }, { jump: 0.08 }], aura: { saves: 1 },
+      kit: [{ move: 'stomp' }, { move: 'highJump' }, { move: 'chain' }, { jump: 0.08 }, { beaconPay: 0.2 }], aura: { saves: 1 },
       stars: [{ saves: 1 }, { jump: 0.06 }, { move: 'slide' }, { beaconTime: 6 }, { move: 'airJump' }] },
     { id: 'nyx', model: 'smage', rarity: 5, name: 'Nyx', title: 'Hollow Oracle', tint: '#e0447c',
       line: 'Saw how it all ends. Was mostly struck by how far you could jump there.',
-      kit: [{ move: 'airJump' }, { pips: 2 }, { move: 'dive' }], aura: { dust: 0.08 },
+      kit: [{ move: 'airJump' }, { pips: 1 }, { move: 'dive' }, { dust: 0.1 }], aura: { flowHold: 0.25 },
       stars: [{ air: 0.2 }, { pips: 1 }, { dust: 0.12 }, { diveBoost: 1.5 }, { move: 'glide' }] }
   ];
 
@@ -90,7 +97,7 @@
     { id: 'dawnblade', set: 'stone', prop: 'sword_2handed_color', rarity: 5, name: 'Dawnblade', line: 'It only ever points down.', fx: [{ move: 'stomp' }, { jump: 0.04 }], per: { jump: 0.02 } },
     { id: 'aegis', set: 'lamp', prop: 'shield_badge_color', rarity: 5, name: 'Aegis of First Light', line: 'The cloud sea gives back what it is shown.', fx: [{ saves: 1 }, { fallCost: -2 }], per: { fallCost: -1 } },
     { id: 'zephyr', set: 'gale', prop: 'staff', rarity: 5, name: 'Zephyr Staff', line: 'Lean on it and the air leans back.', fx: [{ move: 'airJump' }, { pips: 1 }], per: { air: 0.06 } },
-    { id: 'tidecaller', set: 'tide', prop: 'Skeleton_Staff', rarity: 5, name: 'Tidecaller', line: 'Knock twice on the cloud sea. It comes when called, and it brings your stride with it.', fx: [{ flowGain: 0.35 }, { flowHold: 0.35 }], per: { flowGain: 0.05 } },
+    { id: 'tidecaller', set: 'tide', prop: 'Skeleton_Staff', rarity: 5, name: 'Tidecaller', line: 'Knock twice on the cloud sea. It comes when called, and it brings your stride with it.', fx: [{ flowGain: 0.35 }, { flowHold: 0.35 }, { flowPay: 0.5 }], per: { flowGain: 0.05 } },
     { id: 'piton', set: 'stone', prop: 'dagger', rarity: 4, name: 'Wall Piton', line: 'Any wall is a ladder if you are rude enough.', fx: [{ move: 'climb' }, { pips: 1 }], per: { grip: 0.1 } },
     { id: 'quiver', set: 'gale', prop: 'quiver', rarity: 4, name: 'Gale Quiver', line: 'Empty. You are the arrow.', fx: [{ move: 'dive' }], per: { diveBoost: 0.4 } },
     { id: 'windlass', set: 'tide', prop: 'crossbow_1handed', rarity: 4, name: 'Windlass', line: 'Wound tight and waiting for a run-up.', fx: [{ move: 'slide' }], per: { run: 0.01 } },
@@ -124,14 +131,18 @@
   RELICS.forEach(function (r) { r.type = 'relic'; byId[r.id] = r; });
   SETS.forEach(function (s) { setById[s.id] = s; });
 
+  // Pay rises gently with the realm: the bigger maps already hold more to bring home. Daylight after the first realm is
+  // cut close to what the beacons alone need, so a full clear with vaults wants gear, boons or a good line.
   var REALMS = [
     { id: 0, name: 'Dawn Shoals', rank: 1, mul: 1, day: 150, theme: 'dawn', line: 'Small islands and calm air. A good place to learn to fall.' },
-    { id: 1, name: 'Gilded Reach', rank: 3, mul: 1.35, day: 160, theme: 'gilded', line: 'Warm sandstone and rising air. The rings are there to be flown through.' },
-    { id: 2, name: 'Hoarfrost Stair', rank: 5, mul: 1.7, day: 165, theme: 'frost', line: 'Pale ice that holds exactly one footstep. The wisps like the cold.' },
-    { id: 3, name: 'Crown of Storms', rank: 7, mul: 2.1, day: 170, theme: 'storm', line: 'Dark slate, ferries that do not wait, and more wisps than is polite.' },
-    { id: 4, name: 'The Hollow Star', rank: 10, mul: 2.6, day: 180, theme: 'hollow', line: 'Obsidian and gold. Everything the stair ever threw at anyone, all at once.' }
+    { id: 1, name: 'Gilded Reach', rank: 4, mul: 1.1, day: 115, theme: 'gilded', line: 'Warm sandstone and rising air. The rings are there to be flown through.' },
+    { id: 2, name: 'Hoarfrost Stair', rank: 7, mul: 1.2, day: 120, theme: 'frost', line: 'Pale ice that holds exactly one footstep. The wisps like the cold.' },
+    { id: 3, name: 'Crown of Storms', rank: 11, mul: 1.3, day: 140, theme: 'storm', line: 'Dark slate, ferries that do not wait, and more wisps than is polite.' },
+    { id: 4, name: 'The Hollow Star', rank: 16, mul: 1.4, day: 150, theme: 'hollow', line: 'Obsidian and gold. Everything the stair ever threw at anyone, all at once.' }
   ];
 
+
+  var DUST_CAP = 0.4;                                          // all the +stardust a kit can stack
   var COST = 100, MAX_STARS = 5, MAX_RELIC = 5, MAX_LEVEL = 10, SLOTS = 3, HARD_PITY = 50, SOFT_PITY = 36, MAX_RANK = 30;
   var KEY = 'shmoove-save-v1';
 
@@ -220,7 +231,7 @@
     var c = byId[cid], own = save.climbers[cid] || { stars: 0, lv: 1 }, out = [], i;
     c.kit.forEach(function (f) { out.push(f); });
     for (i = 0; i < Math.min(own.stars, c.stars.length); i++) out.push(c.stars[i]);
-    if (own.lv > 1) { out.push({ day: (own.lv - 1) * 2 }); out.push({ dust: (own.lv - 1) * 0.04 }); }
+    if (own.lv > 1) { out.push({ day: (own.lv - 1) * 2 }); out.push({ dust: (own.lv - 1) * 0.02 }); }
     carried(save, slots).forEach(function (rid) {
       var rl = byId[rid], lv = save.relics[rid].lv;
       rl.fx.forEach(function (f) { out.push(f); });
@@ -232,7 +243,7 @@
     return out;
   }
   function build(save, Sim, cid, slots, buddy) {
-    var m = {}, t = {}, k, R = { day: 0, dust: 0, magnet: 1, glassTime: 0.5, beaconTime: 22, fallCost: 9, saves: 0, vault: 0, ringTime: 1.5, wispPay: 0, wispGuard: 0, flowGain: 1, flowHold: 1, moves: [] };
+    var m = {}, t = {}, k, R = { day: 0, dust: 0, magnet: 1, glassTime: 0.5, beaconTime: 22, fallCost: 9, saves: 0, vault: 0, ringTime: 1.5, wispPay: 0, wispGuard: 0, flowGain: 1, flowHold: 1, beaconPay: 0, errandPay: 0, duskPay: 0, glassPay: 0, ringPay: 0, flowPay: 0, moves: [] };
     for (k in Sim.DEFAULT_M) m[k] = false; m.ledge = true; m.wallKick = true; m.slope = true;
     for (k in Sim.DEFAULT_T) t[k] = Sim.DEFAULT_T[k]; t.pips = 0;
     var run = 1, jump = 1;
@@ -245,12 +256,12 @@
       if (f.fallCost) R.fallCost += f.fallCost; if (f.saves) R.saves += f.saves; if (f.vault) R.vault += f.vault;
       if (f.ringTime) R.ringTime += f.ringTime; if (f.wispPay) R.wispPay += f.wispPay; if (f.wispGuard) R.wispGuard += f.wispGuard;
       if (f.flowGain) R.flowGain += f.flowGain; if (f.flowHold) R.flowHold += f.flowHold;
+      ['beaconPay', 'errandPay', 'duskPay', 'glassPay', 'ringPay', 'flowPay'].forEach(function (q) { if (f[q]) R[q] += f[q]; });
       if (f.glideSink) t.glideSink += f.glideSink; if (f.air) t.airControl += f.air * 0.6;
       if (f.grip) t.wallSlide *= (1 - Math.min(0.8, f.grip)); if (f.coyote) t.coyote += f.coyote; if (f.diveBoost) t.diveBoost += f.diveBoost;
     });
-    if ((m.airJump || m.climb) && t.pips < 1) t.pips = 1;
-    if (!m.airJump && !m.climb) t.pips = 0;
-    t.pips = Math.min(4, t.pips); t.glideSink = Math.max(1, t.glideSink); R.fallCost = Math.max(2, R.fallCost);
+    if (m.airJump || m.climb) t.pips += 1; else t.pips = 0;     // the move itself is one; every `pips` is one more
+    t.pips = Math.min(4, t.pips); t.glideSink = Math.max(1, t.glideSink); R.fallCost = Math.max(2, R.fallCost); R.dust = Math.min(DUST_CAP, R.dust);
     t.runSpeed *= run; t.maxSpeed *= run; t.jumpHeight *= jump; t.apexTime *= Math.sqrt(jump);
     return { m: m, t: t, R: R };
   }
@@ -276,9 +287,9 @@
       save.pulls++; p.pity5++; p.pity4 = 0;
       return grant(save, pick(pool(4, 'climber'), rnd));
     }
-    if (rarity === 5) { p.pity5 = 0; p.pity4 = 0; item = (feat && rnd() < 0.5) ? feat : pick(pool(5, bn.type), rnd); }
+    if (rarity === 5) { p.pity5 = 0; p.pity4 = 0; var rest = pool(5, bn.type).filter(function (q) { return !feat || q.id !== feat.id; }); item = (feat && (rnd() < 0.5 || !rest.length)) ? feat : pick(rest, rnd); }   // exactly half are the featured star
     else if (rarity === 4) { p.pity5++; p.pity4 = 0; item = pick(pool(4, (rnd() < bn.share4) === (bn.type === 'climber') ? 'climber' : 'relic'), rnd); }
-    else { p.pity5++; p.pity4++; item = pick(pool(3, 'relic'), rnd); }
+    else { p.pity5++; p.pity4++; var p3 = pool(3, 'relic'), open = p3.filter(function (q) { return !maxed(save, q.id); }); item = pick(open.length ? open : p3, rnd); }   // a three-star you can still use, while there is one
     save.pulls++;
     return grant(save, item);
   }
@@ -296,8 +307,9 @@
     }
     return res;
   }
+  function costOf(n) { return n >= 10 ? Math.round(COST * n * 0.9) : COST * n; }   // ten at once is a tenth off
   function pull(save, n, rnd, date, banner) {
-    var cost = COST * n; if (save.dust < cost) return null;
+    var cost = costOf(n); if (save.dust < cost) return null;
     save.dust -= cost; rnd = rnd || Math.random;
     var bn = bannerOf(banner), feat = featured(date, bn.id), out = [], had4 = false;
     for (var i = 0; i < n; i++) { var r = rollOne(save, bn, rnd, feat, n >= 10 && i === n - 1 && !had4); if (r.rarity >= 4) had4 = true; out.push(r); }
@@ -430,18 +442,23 @@
   function settle(save, run, date) {
     // run: { realm, shards, beacons, beaconsTotal, vaults:[kinds], vaultsTotal?, extracted, falls, timeLeft, dustBonus, vaultBonus, wisps, wispPay, rings, flowPeak,
     //        errandsDone:[ids], errandsTotal, memory, daily, payMul, glassMul }
-    var realm = REALMS[run.realm] || REALMS[0], mul = realm.mul * (1 + (run.dustBonus || 0)) * (run.payMul || 1), st = save.stats;
+    var realm = REALMS[run.realm] || REALMS[0], st = save.stats, P = run.perks || {}, dailyDust = 0, dailyFirst = false, memory = null, memoryDust = 0;
     var vaults = run.vaults = run.vaults || [], wisps = run.wisps || 0, rings = run.rings || 0, done = run.errandsDone || [], vd = 0;
-    vaults.forEach(function (k) { vd += k === 'cache' ? 20 : 50; });
-    var base = run.shards * 0.6 + run.beacons * 35 + vd * (1 + (run.vaultBonus || 0)) + wisps * 4 * (1 + (run.wispPay || 0)) + rings * 2;
-    var bonus = run.extracted ? 1 + 0.15 * run.beacons : 0.5;
-    var haul = Math.round(base * bonus * mul), errandDust = Math.round(done.length * 40 * realm.mul), dailyDust = 0, dailyFirst = false, memory = null, memoryDust = 0;
-    var glass = Math.round(run.shards * realm.mul * (run.glassMul || 1) * (run.extracted ? 1 : 0.5));
     if (run.daily) {
       var day = dayStamp(date); if (!save.dx || save.dx.day !== day) save.dx = { day: day, done: false, best: 0 };
       if (run.extracted && !save.dx.done) { save.dx.done = true; dailyFirst = true; dailyDust = Math.round(150 * realm.mul); st.dailies++; }
     }
-    if (run.memory) { st.memories++; if (save.lore < LORE.length) { memory = LORE[save.lore]; save.lore++; memoryDust = 100; } else memoryDust = 30; }   // past the last page, an echo still pays a little
+    // a daily's mutator pays once: on the first time home. After that it is practice.
+    var pm = run.daily && !dailyFirst ? 1 : (run.payMul || 1), gm = run.daily && !dailyFirst ? 1 : (run.glassMul || 1);
+    var mul = realm.mul * (1 + Math.min(DUST_CAP, run.dustBonus || 0)) * pm;
+    vaults.forEach(function (k) { vd += k === 'cache' ? 15 : 40; });
+    var eff = run.shards + (run.flowShards || 0) * (0.5 + (P.flowPay || 0));   // star-glass taken in flow counts half again
+    var base = eff * 0.4 * (1 + (P.glassPay || 0)) + run.beacons * 25 * (1 + (P.beaconPay || 0)) + vd * (1 + (run.vaultBonus || 0)) + wisps * 3 * (1 + (run.wispPay || 0)) + rings * 2 * (1 + (P.ringPay || 0));
+    var lit = run.beaconsTotal ? Math.min(1, run.beacons / run.beaconsTotal) : 0, bonus = (1 + 0.45 * lit) * (run.extracted ? 1 : 0.5);   // every beacon lit is worth the same in every realm; night halves it
+    var dusk = run.extracted ? Math.min(0.1, Math.floor((run.timeLeft || 0) / 10) * 0.01) * (1 + (P.duskPay || 0)) : 0;                    // a point for every ten seconds of daylight brought home
+    var haul = Math.round(base * bonus * mul * (1 + dusk)), errandDust = Math.round(done.length * 30 * realm.mul * (1 + (P.errandPay || 0)));
+    var glass = Math.round(eff * realm.mul * gm * (run.extracted ? 1 : 0.5));
+    if (run.memory) { st.memories++; if (save.lore < LORE.length) { memory = LORE[save.lore]; save.lore++; memoryDust = 60; } else memoryDust = 20; }   // past the last page, an echo still pays a little
     var dust = haul + errandDust + dailyDust + memoryDust, before = rankOf(save.xp).rank, g = gradeOf(run);
     if (run.daily && dust > save.dx.best) save.dx.best = dust;
     save.dust += dust; save.glass += glass; save.xp += dust;
@@ -457,7 +474,7 @@
     bump(save, 'beacons', run.beacons, date); bump(save, 'glass', run.shards, date); bump(save, 'vaults', vaults.length, date); bump(save, 'wisps', wisps, date); bump(save, 'rings', rings, date);
     bump(save, 'errands', done.length, date); if (run.extracted) bump(save, 'extracts', 1, date); if (run.flowPeak >= 1) bump(save, 'flows', 1, date);
     var after = rankOf(save.xp).rank, rewards = pathSync(save);
-    return { dust: dust, glass: glass, bonus: bonus, mul: mul, haul: haul, rankFrom: before, rankTo: after, unlocked: REALMS.filter(function (q) { return q.rank > before && q.rank <= after; }),
+    return { dust: dust, glass: glass, bonus: bonus, mul: mul, haul: haul, dusk: dusk, lit: lit, rankFrom: before, rankTo: after, unlocked: REALMS.filter(function (q) { return q.rank > before && q.rank <= after; }),
       grade: g.grade, score: g.score, errandDust: errandDust, memory: memory, memoryDust: memoryDust, dailyFirst: dailyFirst, dailyDust: dailyDust, rankRewards: rewards };
   }
 
@@ -469,52 +486,52 @@
   function lit(r) { return function (s) { return s.stats.perfect[r] || 0; }; }
   var GROUPS = [['run', 'Expeditions'], ['lamp', 'Beacons and vaults'], ['trick', 'Wisps, rings and flow'], ['realm', 'The realms'], ['sky', 'The company']];
   var MISSIONS = [
-    { id: 'm-first', g: 'run', name: 'First light', text: 'Extract from an expedition.', dust: 200, n: 1, of: stat('extracts') },
-    { id: 'm-clean', g: 'run', name: 'Sure-footed', text: 'Extract without falling once.', dust: 250, n: 1, of: stat('clean') },
-    { id: 'm-early', g: 'run', name: 'Home for supper', text: 'Extract with 45 seconds of daylight left.', dust: 250, n: 1, of: stat('early') },
-    { id: 'm-er10', g: 'run', name: 'Odd jobs', text: 'Run 10 errands.', dust: 200, n: 10, of: stat('errands') },
-    { id: 'm-er50', g: 'run', name: 'Reliable', text: 'Run 50 errands.', dust: 500, motes: 10, n: 50, of: stat('errands') },
-    { id: 'm-gA', g: 'run', name: 'Good marks', text: 'Come home with an A.', dust: 200, n: 1, of: function (s) { return (s.stats.grades.A || 0) + (s.stats.grades.S || 0); } },
-    { id: 'm-gS', g: 'run', name: 'Nothing left behind', text: 'Come home with an S.', dust: 400, motes: 10, n: 1, of: function (s) { return s.stats.grades.S || 0; } },
-    { id: 'm-gS5', g: 'run', name: 'Show-off', text: 'Earn an S in every realm.', dust: 1000, motes: 30, n: 5, of: function (s) { return REALMS.filter(function (r) { return s.stats.bg[r.id] === 'S'; }).length; } },
-    { id: 'm-d1', g: 'run', name: 'Today’s weather', text: 'Come home from a daily expedition.', dust: 200, n: 1, of: stat('dailies') },
-    { id: 'm-d7', g: 'run', name: 'Regular', text: 'Come home from 7 daily expeditions.', dust: 600, motes: 15, n: 7, of: stat('dailies') },
-    { id: 'm-b10', g: 'lamp', name: 'Kindler', text: 'Light 10 beacons.', dust: 200, n: 10, of: stat('beacons') },
-    { id: 'm-b50', g: 'lamp', name: 'Keeper of flames', text: 'Light 50 beacons.', dust: 500, n: 50, of: stat('beacons') },
-    { id: 'm-v1', g: 'lamp', name: 'Lockpick', text: 'Open a vault.', dust: 150, n: 1, of: stat('vaults') },
-    { id: 'm-v15', g: 'lamp', name: 'Tomb auditor', text: 'Open 15 vaults.', dust: 500, n: 15, of: stat('vaults') },
-    { id: 'm-vk', g: 'lamp', name: 'Every door', text: 'Open a chimney vault, a pillar vault and an islet vault.', dust: 400, n: 3, of: function (s) { return (s.stats.vk.chimney ? 1 : 0) + (s.stats.vk.pillar ? 1 : 0) + (s.stats.vk.islet ? 1 : 0); } },
-    { id: 'm-g500', g: 'lamp', name: 'Glazier', text: 'Collect 500 star-glass.', dust: 200, n: 500, of: stat('glass') },
-    { id: 'm-g3000', g: 'lamp', name: 'Window on the sky', text: 'Collect 3,000 star-glass.', dust: 600, n: 3000, of: stat('glass') },
-    { id: 'm-rg10', g: 'trick', name: 'Needlework', text: 'Thread 10 boost rings.', dust: 150, n: 10, of: stat('rings') },
-    { id: 'm-rg100', g: 'trick', name: 'Ringmaster', text: 'Thread 100 boost rings.', dust: 400, n: 100, of: stat('rings') },
-    { id: 'm-w1', g: 'trick', name: 'Bad weather', text: 'Pop a wisp by landing on it.', dust: 150, n: 1, of: stat('wisps') },
-    { id: 'm-w50', g: 'trick', name: 'Forecast: clear', text: 'Pop 50 wisps.', dust: 400, n: 50, of: stat('wisps') },
-    { id: 'm-w200', g: 'trick', name: 'Weatherproof', text: 'Pop 200 wisps.', dust: 600, motes: 10, n: 200, of: stat('wisps') },
-    { id: 'm-flow1', g: 'trick', name: 'Do not stop', text: 'Reach full flow.', dust: 150, n: 1, of: stat('flows') },
-    { id: 'm-flow10', g: 'trick', name: 'The runners’ word', text: 'Reach full flow on 10 expeditions.', dust: 400, n: 10, of: stat('flows') },
-    { id: 'm-mem1', g: 'trick', name: 'Something remembered', text: 'Find a memory.', dust: 200, n: 1, of: function (s) { return s.lore; } },
-    { id: 'm-mem8', g: 'trick', name: 'Archivist', text: 'Find 8 memories.', dust: 500, n: 8, of: function (s) { return s.lore; } },
-    { id: 'm-memall', g: 'trick', name: 'The whole story', text: 'Find every memory.', dust: 1000, motes: 30, n: LORE.length, of: function (s) { return s.lore; } },
-    { id: 'm-pf0', g: 'realm', name: 'Shoals alight', text: 'Light every beacon in Dawn Shoals and extract.', dust: 300, n: 1, of: lit(0) },
-    { id: 'm-pf1', g: 'realm', name: 'Reach alight', text: 'Light every beacon in Gilded Reach and extract.', dust: 400, n: 1, of: lit(1) },
-    { id: 'm-pf2', g: 'realm', name: 'Stair alight', text: 'Light every beacon on the Hoarfrost Stair and extract.', dust: 500, n: 1, of: lit(2) },
-    { id: 'm-pf3', g: 'realm', name: 'Crown alight', text: 'Light every beacon in the Crown of Storms and extract.', dust: 700, n: 1, of: lit(3) },
-    { id: 'm-pf4', g: 'realm', name: 'Star alight', text: 'Light every beacon in the Hollow Star and extract.', dust: 1000, motes: 20, n: 1, of: lit(4) },
-    { id: 'm-r3', g: 'realm', name: 'Seasoned', text: 'Reach rank 3.', dust: 200, n: 3, of: rk },
-    { id: 'm-r6', g: 'realm', name: 'Veteran', text: 'Reach rank 6.', dust: 400, n: 6, of: rk },
-    { id: 'm-r10', g: 'realm', name: 'Old hand', text: 'Reach rank 10.', dust: 800, motes: 20, n: 10, of: rk },
-    { id: 'm-p10', g: 'sky', name: 'Wishing', text: 'Call 10 stars.', dust: 200, n: 10, of: function (s) { return s.pulls; } },
-    { id: 'm-p60', g: 'sky', name: 'Stargazer', text: 'Call 60 stars.', dust: 600, n: 60, of: function (s) { return s.pulls; } },
-    { id: 'm-ex1', g: 'sky', name: 'Fair trade', text: 'Trade starmotes at the Exchange.', dust: 150, n: 1, of: stat('trades') },
-    { id: 'm-c3', g: 'sky', name: 'Company', text: 'Have 3 climbers.', dust: 200, n: 3, of: own },
-    { id: 'm-c6', g: 'sky', name: 'Expedition', text: 'Have 6 climbers.', dust: 400, n: 6, of: own },
-    { id: 'm-c9', g: 'sky', name: 'Everyone', text: 'Have all 9 climbers.', dust: 1000, n: 9, of: own },
-    { id: 'm-buddy', g: 'sky', name: 'Better together', text: 'Bring a companion on an expedition.', dust: 150, n: 1, of: stat('buddy') },
-    { id: 'm-rel12', g: 'sky', name: 'Pack rat', text: 'Have 12 relics.', dust: 300, n: 12, of: ownR },
-    { id: 'm-relall', g: 'sky', name: 'Reliquarian', text: 'Have all 25 relics.', dust: 1000, motes: 20, n: RELICS.length, of: ownR },
-    { id: 'm-set1', g: 'sky', name: 'Family resemblance', text: 'Carry three relics of one family on an expedition.', dust: 300, n: 1, of: function (s) { return Object.keys(s.stats.sets).length; } },
-    { id: 'm-set4', g: 'sky', name: 'Met the families', text: 'Do that with all four families.', dust: 800, motes: 20, n: 4, of: function (s) { return Object.keys(s.stats.sets).length; } }
+    { id: 'm-first', g: 'run', name: 'First light', text: 'Extract from an expedition.', dust: 120, n: 1, of: stat('extracts') },
+    { id: 'm-clean', g: 'run', name: 'Sure-footed', text: 'Extract without falling once.', dust: 150, n: 1, of: stat('clean') },
+    { id: 'm-early', g: 'run', name: 'Home for supper', text: 'Extract with 45 seconds of daylight left.', dust: 150, n: 1, of: stat('early') },
+    { id: 'm-er10', g: 'run', name: 'Odd jobs', text: 'Run 10 errands.', dust: 120, n: 10, of: stat('errands') },
+    { id: 'm-er50', g: 'run', name: 'Reliable', text: 'Run 50 errands.', dust: 300, motes: 10, n: 50, of: stat('errands') },
+    { id: 'm-gA', g: 'run', name: 'Good marks', text: 'Come home with an A.', dust: 120, n: 1, of: function (s) { return (s.stats.grades.A || 0) + (s.stats.grades.S || 0); } },
+    { id: 'm-gS', g: 'run', name: 'Nothing left behind', text: 'Come home with an S.', dust: 240, motes: 10, n: 1, of: function (s) { return s.stats.grades.S || 0; } },
+    { id: 'm-gS5', g: 'run', name: 'Show-off', text: 'Earn an S in every realm.', dust: 600, motes: 30, n: 5, of: function (s) { return REALMS.filter(function (r) { return s.stats.bg[r.id] === 'S'; }).length; } },
+    { id: 'm-d1', g: 'run', name: 'Today’s weather', text: 'Come home from a daily expedition.', dust: 120, n: 1, of: stat('dailies') },
+    { id: 'm-d7', g: 'run', name: 'Regular', text: 'Come home from 7 daily expeditions.', dust: 360, motes: 15, n: 7, of: stat('dailies') },
+    { id: 'm-b10', g: 'lamp', name: 'Kindler', text: 'Light 10 beacons.', dust: 120, n: 10, of: stat('beacons') },
+    { id: 'm-b50', g: 'lamp', name: 'Keeper of flames', text: 'Light 50 beacons.', dust: 300, n: 50, of: stat('beacons') },
+    { id: 'm-v1', g: 'lamp', name: 'Lockpick', text: 'Open a vault.', dust: 90, n: 1, of: stat('vaults') },
+    { id: 'm-v15', g: 'lamp', name: 'Tomb auditor', text: 'Open 15 vaults.', dust: 300, n: 15, of: stat('vaults') },
+    { id: 'm-vk', g: 'lamp', name: 'Every door', text: 'Open a chimney vault, a pillar vault and an islet vault.', dust: 240, n: 3, of: function (s) { return (s.stats.vk.chimney ? 1 : 0) + (s.stats.vk.pillar ? 1 : 0) + (s.stats.vk.islet ? 1 : 0); } },
+    { id: 'm-g500', g: 'lamp', name: 'Glazier', text: 'Collect 500 star-glass.', dust: 120, n: 500, of: stat('glass') },
+    { id: 'm-g3000', g: 'lamp', name: 'Window on the sky', text: 'Collect 3,000 star-glass.', dust: 360, n: 3000, of: stat('glass') },
+    { id: 'm-rg10', g: 'trick', name: 'Needlework', text: 'Thread 10 boost rings.', dust: 90, n: 10, of: stat('rings') },
+    { id: 'm-rg100', g: 'trick', name: 'Ringmaster', text: 'Thread 100 boost rings.', dust: 240, n: 100, of: stat('rings') },
+    { id: 'm-w1', g: 'trick', name: 'Bad weather', text: 'Pop a wisp by landing on it.', dust: 90, n: 1, of: stat('wisps') },
+    { id: 'm-w50', g: 'trick', name: 'Forecast: clear', text: 'Pop 50 wisps.', dust: 240, n: 50, of: stat('wisps') },
+    { id: 'm-w200', g: 'trick', name: 'Weatherproof', text: 'Pop 200 wisps.', dust: 360, motes: 10, n: 200, of: stat('wisps') },
+    { id: 'm-flow1', g: 'trick', name: 'Do not stop', text: 'Reach full flow.', dust: 90, n: 1, of: stat('flows') },
+    { id: 'm-flow10', g: 'trick', name: 'The runners’ word', text: 'Reach full flow on 10 expeditions.', dust: 240, n: 10, of: stat('flows') },
+    { id: 'm-mem1', g: 'trick', name: 'Something remembered', text: 'Find a memory.', dust: 120, n: 1, of: function (s) { return s.lore; } },
+    { id: 'm-mem8', g: 'trick', name: 'Archivist', text: 'Find 8 memories.', dust: 300, n: 8, of: function (s) { return s.lore; } },
+    { id: 'm-memall', g: 'trick', name: 'The whole story', text: 'Find every memory.', dust: 600, motes: 30, n: LORE.length, of: function (s) { return s.lore; } },
+    { id: 'm-pf0', g: 'realm', name: 'Shoals alight', text: 'Light every beacon in Dawn Shoals and extract.', dust: 180, n: 1, of: lit(0) },
+    { id: 'm-pf1', g: 'realm', name: 'Reach alight', text: 'Light every beacon in Gilded Reach and extract.', dust: 240, n: 1, of: lit(1) },
+    { id: 'm-pf2', g: 'realm', name: 'Stair alight', text: 'Light every beacon on the Hoarfrost Stair and extract.', dust: 300, n: 1, of: lit(2) },
+    { id: 'm-pf3', g: 'realm', name: 'Crown alight', text: 'Light every beacon in the Crown of Storms and extract.', dust: 420, n: 1, of: lit(3) },
+    { id: 'm-pf4', g: 'realm', name: 'Star alight', text: 'Light every beacon in the Hollow Star and extract.', dust: 600, motes: 20, n: 1, of: lit(4) },
+    { id: 'm-r3', g: 'realm', name: 'Seasoned', text: 'Reach rank 3.', dust: 120, n: 3, of: rk },
+    { id: 'm-r6', g: 'realm', name: 'Veteran', text: 'Reach rank 6.', dust: 240, n: 6, of: rk },
+    { id: 'm-r10', g: 'realm', name: 'Old hand', text: 'Reach rank 10.', dust: 480, motes: 20, n: 10, of: rk },
+    { id: 'm-p10', g: 'sky', name: 'Wishing', text: 'Call 10 stars.', dust: 120, n: 10, of: function (s) { return s.pulls; } },
+    { id: 'm-p60', g: 'sky', name: 'Stargazer', text: 'Call 60 stars.', dust: 360, n: 60, of: function (s) { return s.pulls; } },
+    { id: 'm-ex1', g: 'sky', name: 'Fair trade', text: 'Trade starmotes at the Exchange.', dust: 90, n: 1, of: stat('trades') },
+    { id: 'm-c3', g: 'sky', name: 'Company', text: 'Have 3 climbers.', dust: 120, n: 3, of: own },
+    { id: 'm-c6', g: 'sky', name: 'Expedition', text: 'Have 6 climbers.', dust: 240, n: 6, of: own },
+    { id: 'm-c9', g: 'sky', name: 'Everyone', text: 'Have all 9 climbers.', dust: 600, n: 9, of: own },
+    { id: 'm-buddy', g: 'sky', name: 'Better together', text: 'Bring a companion on an expedition.', dust: 90, n: 1, of: stat('buddy') },
+    { id: 'm-rel12', g: 'sky', name: 'Pack rat', text: 'Have 12 relics.', dust: 180, n: 12, of: ownR },
+    { id: 'm-relall', g: 'sky', name: 'Reliquarian', text: 'Have all 25 relics.', dust: 600, motes: 20, n: RELICS.length, of: ownR },
+    { id: 'm-set1', g: 'sky', name: 'Family resemblance', text: 'Carry three relics of one family on an expedition.', dust: 180, n: 1, of: function (s) { return Object.keys(s.stats.sets).length; } },
+    { id: 'm-set4', g: 'sky', name: 'Met the families', text: 'Do that with all four families.', dust: 480, motes: 20, n: 4, of: function (s) { return Object.keys(s.stats.sets).length; } }
   ];
   // `rank` keeps a deed out of the day's three until the thing it asks for exists somewhere you can go
   var DAILY_POOL = [
@@ -547,7 +564,7 @@
 
   var api = { CLIMBERS: CLIMBERS, RELICS: RELICS, SETS: SETS, REALMS: REALMS, BANNERS: BANNERS, LORE: LORE, TRAILS: TRAILS, MUTATORS: MUTATORS, GIFTS: GIFTS, GROUPS: GROUPS, MOTE_COST: MOTE_COST, byId: byId, setById: setById,
     MOVE_TEXT: MOVE_TEXT, fxText: fxText, COST: COST, MAX_STARS: MAX_STARS, MAX_RELIC: MAX_RELIC, MAX_LEVEL: MAX_LEVEL, MAX_RANK: MAX_RANK, SLOTS: SLOTS, HARD_PITY: HARD_PITY,
-    fresh: fresh, load: load, persist: persist, reset: reset, migrate: migrate, rankOf: rankOf, rankNeed: rankNeed, effectsOf: effectsOf, setsOf: setsOf, build: build,
+    costOf: costOf, DUST_CAP: DUST_CAP, fresh: fresh, load: load, persist: persist, reset: reset, migrate: migrate, rankOf: rankOf, rankNeed: rankNeed, effectsOf: effectsOf, setsOf: setsOf, build: build,
     featured: featured, rate5: rate5, pull: pull, grant: grant, maxed: maxed, moteCost: moteCost, exchange: exchange,
     levelCost: levelCost, levelUp: levelUp, setLead: setLead, setBuddy: setBuddy,
     pathAt: pathAt, pathSync: pathSync, choices: choices, choose: choose, trailColor: trailColor, setTrail: setTrail, gift: gift, claimGift: claimGift,
