@@ -2,6 +2,91 @@
 
 Reviewed at commit `736d47f`. Written to be acted on: every finding has evidence and an action, and the actions are collected and ordered at the end.
 
+## Status after the fixes
+
+This section was added after the review was acted on. Everything below it is the review as first written, at commit `736d47f`, and is kept as the record of what was found.
+
+The two reviews that had not finished were completed. The code review found 14 further defects plus service-worker and test gaps (listed in "Found by the completed code review" below); the visual review's findings are in "Found by the completed visual review".
+
+**Still true, and still the most important thing:** nobody has played this on a phone. Every fix below was verified in headless Chromium and by the Node tests, not by a thumb.
+
+### What changed
+
+| Area | Before | After |
+| --- | --- | --- |
+| Everything maxed (simulated typical player) | 1.9 h | about 5.6 h |
+| Calls per hour (typical, after the first hour) | 680–780 | 120–155 |
+| A competent first-realm clear | 3.9 calls | 1.6 calls |
+| Pay, last realm against first | 7.6× | 2.8× |
+| Daylight at the start, realms 2 to 5 | 160 / 165 / 170 / 180 s | 115 / 120 / 140 / 150 s |
+| Realms open at rank | 1 / 3 / 5 / 7 / 10 | 1 / 4 / 7 / 11 / 16 |
+| GPU texture memory | 84 MB | 5 MB |
+| Automated checks | 3 Node scripts | 4 Node scripts and a browser smoke test, all in CI |
+
+### Action items
+
+| # | Action | Status |
+| --- | --- | --- |
+| 1 | Deploy and play on a real iPhone | **Open.** Needs a decision on how to publish |
+| 2 | Clear the camera offset at run start (B1) | Done; asserted by the smoke test |
+| 3 | Vault gating (B2, B3) | Done. No footing stands near a pillar vault; islets sit 8 m out. Tests try the two-step, +25% speed, and 14 late-jump timings with Pip's real kit |
+| 4 | Daily pay multiplier on replays (B4) | Done. The mutator's pay applies once; the button reads "Practice" afterwards |
+| 5 | Daylight clamp and nightfall copy (B5, B6) | Done. Gains are never discarded; night keeps exactly half |
+| 6 | "+1 air jump", the nudge, the hidden Pause (B7–B9) | Done |
+| 7 | WebGL context loss (B11) | Done. three.js restores the context itself (confirmed); the run now pauses while it is gone. Whether iOS always fires the restore needs a device |
+| 8 | Finish the two reviews | Done |
+| 9 | Rebalance income (D1, B13) | Done, to the pace first asked for: a call or two per good run. The collection still finishes in about 5.6 h, short of the 30–50 h the review suggested; see "Open" |
+| 10 | Tighter daylight; pay for daylight left (D3) | Done: +1% per 10 s brought home, up to 10% |
+| 11 | Limit move boons; climber signatures (D4) | Done. One move a run, only one the company knows. Each climber has a payout only a leader brings |
+| 12 | Flow, five-stars, auras, Gilded hands (D5) | Mostly done. Star-glass taken in flow counts half again; Tidecaller raises that; Nyx's aura no longer pays stardust; Gilded hands is 10% under the cap. Other five-star relics still pay only through the vaults their moves open |
+| 13 | Maxed three-stars, ten-call perk, effective rates (D6) | Done. The featured star is exactly half |
+| 14 | Wisps off bridge mouths (W3) | Done. No telegraph was added |
+| 15 | Tap targets, text, clock plate, marker shapes (§6, A3) | Done; re-measured |
+| 16 | Guided first run, auto-equip, hold the gift and daily (§4) | Done. First visit: a Begin button into a run with a beacon one bridge away; the first climber called takes the lead; new relics fill empty slots; the gift waits for the first run and the daily for rank 3 |
+| 17 | Browser smoke test in CI (T2) | Done: `tests/smoke.js` |
+| 18 | Quality tiers, atlases, typed arrays (T1, T5, B10) | Done, except lazy card art. Quality steps down when the frame rate stays under about 48 fps and is remembered |
+| 19 | Service worker (B12) | Done, with the code review's additions: timeout to cache, fallback on error pages, per-file install |
+| 20 | Move-specific lines (W1) | **Partly.** Two new vault kinds: sealed (a stomp) and spire (a climb). Dive, triple jump and slide still have nothing that asks for them |
+| 21 | A mechanic per realm, objective variants, break the grid (W2) | **Partly.** Gusts in the two high realms, proven crossable. Ice was tried and rejected: it broke 12% of bridge crossings. No new objectives; still a grid |
+| 22 | Endgame (D2, D7) | **Partly.** Ascents: five rungs per realm. A best haul per realm. No repeating Path, no new sinks |
+| 23 | Traversal animation set (A1) | **Open** |
+| 24 | Music per realm, weight at beacons, landmarks (A2, A4, A5) | **Open** |
+| 25 | Wider roster and relic pool (D6) | **Open.** The nine models are all the pack has |
+| 26 | Save export, left-handed layout, reduced motion (T3, §6) | **Partly.** Left-handed layout and reduced-motion flash done. No save export; no screen-reader pass |
+| 27 | Memory hiding places (W4) | Done: six kinds of spot, chosen evenly |
+
+### Found by the completed code review
+
+| # | Finding | Status |
+| --- | --- | --- |
+| N1 | Locked realms could be played through "Embark again" | Fixed: a run only starts in an open realm; a save cannot rest on a locked one |
+| N2 | A fall or sting that ended the day left the vignette and a blinking or invisible climber on the tally and home | Fixed |
+| N3 | Hanging from a ferry's rim left the climber behind in mid-air | Fixed: whatever holds on travels; a stone that drops lets go |
+| N4 | Any change of date, backwards included, paid the gift, the daily and the daily deeds again | Fixed: days only roll forward |
+| N5 | A daily finished after midnight was credited to the wrong day | Fixed |
+| N6 | The day's deeds changed on ranking up | Fixed: chosen when the day starts |
+| N7 | Embark-and-quit completed two deeds; failed runs paid errands and memories in full | Fixed |
+| N8 | Skip during a falling star still fired its flash and fanfare | Fixed |
+| N9 | A natural five-star on the first call becomes the promised four-star climber | Left as is: the promise is a climber, and the roll is never shown |
+| N10 | Choosing "No trail" was undone at the next trail rank | Fixed |
+| N11 | A save that cannot be written failed silently | Fixed: one warning. Two tabs still overwrite each other |
+| N12 | The scene kept animating while paused | Fixed |
+| N13 | Two simultaneous call taps | Guarded |
+| N14 | Sound might not return after an iOS interruption | Mitigated: every in-run tap now wakes it. Needs a device |
+| O1–O5 | Service worker: no timeout, error pages served, wrong fallback, dropped writes | Fixed, except that a connection dropping mid-load can still mix code versions |
+| T-a | The tests did not pin the published rates | Fixed: constants are named and asserted, and the sheet text is checked against them |
+| T-b | Determinism compared only the solids | Fixed |
+| T-c | The bot did not use the starter kit as built | Fixed |
+| T-d | Nothing tested beacon reachability, the far ferry dock, or date rules | Fixed |
+
+### Open, in order of value
+
+1. **A phone.** Feel, frame rate, sound, safe areas, haptics, audio after an interruption, context restore.
+2. **Depth.** The collection is nine climbers and 25 relics; at a generous pace that is five or six hours however the numbers are cut. Ascents give something to climb afterwards, but the real fix is more to collect and more that maps ask of you.
+3. **The world still mostly asks for run, jump and grab.** Dive, slide and triple jump need lines of their own.
+4. **Animation and sound** are as they were.
+5. **Save export.**
+
 ## Verdict
 
 The game looks finished and is not. It has a handsome, coherent look, a lot of systems, and a clean technical base, but three things undercut it:
