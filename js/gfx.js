@@ -29,13 +29,18 @@
   G.PAL = PAL; G.THEMES = THEMES;
 
   /* ---------------- geometry: bevelled blocks with flat faces ---------------- */
-  function Builder() { this.p = []; this.n = []; this.c = []; }
+  // Typed buffers that grow, not plain arrays: a large map is several million numbers, and boxing each one cost
+  // tens of megabytes of garbage per world built.
+  function Builder() { this.cap = 9216; this.len = 0; this.p = new Float32Array(this.cap); this.n = new Float32Array(this.cap); this.c = new Float32Array(this.cap); }
+  Builder.prototype.grow = function () { var cap = this.cap * 2, k = ['p', 'n', 'c']; for (var i = 0; i < 3; i++) { var a = new Float32Array(cap); a.set(this[k[i]]); this[k[i]] = a; } this.cap = cap; };
   Builder.prototype.tri = function (a, b, c, col, out) {
     var ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
     var nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1; nx /= l; ny /= l; nz /= l;
     if (out && nx * out[0] + ny * out[1] + nz * out[2] < 0) { var t = b; b = c; c = t; nx = -nx; ny = -ny; nz = -nz; }
-    this.p.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]); this.n.push(nx, ny, nz, nx, ny, nz, nx, ny, nz);
-    for (var i = 0; i < 3; i++) this.c.push(col.r, col.g, col.b);
+    if (this.len + 9 > this.cap) this.grow();
+    var o = this.len, P = this.p, N = this.n, C = this.c; P[o] = a[0]; P[o + 1] = a[1]; P[o + 2] = a[2]; P[o + 3] = b[0]; P[o + 4] = b[1]; P[o + 5] = b[2]; P[o + 6] = c[0]; P[o + 7] = c[1]; P[o + 8] = c[2];
+    for (var i = 0; i < 9; i += 3) { N[o + i] = nx; N[o + i + 1] = ny; N[o + i + 2] = nz; C[o + i] = col.r; C[o + i + 1] = col.g; C[o + i + 2] = col.b; }
+    this.len = o + 9;
   };
   Builder.prototype.quad = function (a, b, c, d, col, out) { this.tri(a, b, c, col, out); this.tri(a, c, d, col, out); };
   var tc = new THREE.Color();
@@ -103,7 +108,7 @@
   };
   Builder.prototype.mesh = function (mat) {
     var g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
+    g.setAttribute('position', new THREE.BufferAttribute(this.p.slice(0, this.len), 3)); g.setAttribute('normal', new THREE.BufferAttribute(this.n.slice(0, this.len), 3)); g.setAttribute('color', new THREE.BufferAttribute(this.c.slice(0, this.len), 3));
     var m = new THREE.Mesh(g, mat); m.castShadow = true; m.receiveShadow = true; return m;
   };
   G.Builder = Builder;
@@ -306,7 +311,7 @@
     }
     function spike(b, x, y, z, r, h, RR) { var pts = [], n = 5, a0 = RR() * 6; for (var k = 0; k < n; k++) pts.push([x + Math.cos(a0 + k / n * 6.283) * r, y, z + Math.sin(a0 + k / n * 6.283) * r]); var tip = [x + (RR() - 0.5) * r, y + h, z + (RR() - 0.5) * r], top = [x, y - h * 0.18, z]; for (k = 0; k < n; k++) { b.tri(pts[k], pts[(k + 1) % n], tip, PAL.teal, [pts[k][0] - x, 0, pts[k][2] - z]); b.tri(pts[k], pts[(k + 1) % n], top, PAL.teal, [0, -h, 0]); } }
     W.spike = spike;
-    Object.keys(chunks).forEach(function (k) { if (chunks[k].p.length) root.add(chunks[k].mesh(mats.stone)); }); var gm = Gd.mesh(mats.gold); root.add(gm); var cm = Cr.mesh(mats.crystal); cm.castShadow = false; root.add(cm);
+    Object.keys(chunks).forEach(function (k) { if (chunks[k].len) root.add(chunks[k].mesh(mats.stone)); }); var gm = Gd.mesh(mats.gold); root.add(gm); var cm = Cr.mesh(mats.crystal); cm.castShadow = false; root.add(cm);
 
     // turf: blades and small flowers on open ground
     var fl = [], M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color();

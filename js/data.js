@@ -206,6 +206,7 @@
     if (!s.climbers[s.active]) s.active = 'pip';
     if (s.buddy && (!s.climbers[s.buddy] || s.buddy === s.active)) s.buddy = null;
     if (!(s.realm >= 0 && s.realm < REALMS.length)) s.realm = 0;
+    if (REALMS[s.realm].rank > rankOf(s.xp).rank) s.realm = topRealm(s);
     return s;
   }
   function load(store) {
@@ -278,10 +279,11 @@
   function dayStamp(d) { d = d || new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
   function dayNumber(d) { d = d || new Date(); return Math.floor((d.getTime() - d.getTimezoneOffset() * 60000) / 86400000); }
   function featured(d, banner) { var bn = bannerOf(banner), f = pool(5, bn.type); return f[(dayNumber(d) + (bn.type === 'relic' ? 2 : 0)) % f.length]; }
-  function rate5(pity) { return pity + 1 >= HARD_PITY ? 1 : pity + 1 >= SOFT_PITY ? 0.025 + (pity + 2 - SOFT_PITY) * 0.065 : 0.025; }
+  var RATES = { five: 0.025, four: 0.13, soft: SOFT_PITY, hard: HARD_PITY, step: 0.065 };
+  function rate5(pity) { return pity + 1 >= HARD_PITY ? 1 : pity + 1 >= SOFT_PITY ? RATES.five + (pity + 2 - SOFT_PITY) * RATES.step : RATES.five; }
   function pool(rarity, type) { return (type === 'climber' ? CLIMBERS : type === 'relic' ? RELICS : CLIMBERS.concat(RELICS)).filter(function (x) { return x.rarity === rarity && x.id !== 'pip'; }); }
   function rollOne(save, bn, rnd, feat, force4) {
-    var p = save.pity[bn.id], r5 = rate5(p.pity5), x = rnd(), rarity = x < r5 ? 5 : (x < r5 + 0.13 || p.pity4 + 1 >= 10 || force4) ? 4 : 3, item;
+    var p = save.pity[bn.id], r5 = rate5(p.pity5), x = rnd(), rarity = x < r5 ? 5 : (x < r5 + RATES.four || p.pity4 + 1 >= 10 || force4) ? 4 : 3, item;
     save.motes++;                                               // every call leaves a mote behind, whatever falls
     if (save.pulls === 0) {                                     // the very first star is always a new companion
       save.pulls++; p.pity5++; p.pity4 = 0;
@@ -360,7 +362,7 @@
     for (var r = (save.path || 1) + 1; r <= rank; r++) {
       var p = pathAt(r); save.path = r; if (!p) continue;
       if (p.dust) save.dust += p.dust; if (p.glass) save.glass += p.glass; if (p.motes) save.motes += p.motes;
-      if (p.trail) { save.trails[p.trail] = 1; if (!save.trail) save.trail = p.trail; }
+      if (p.trail) { if (!save.trail && !Object.keys(save.trails).length) save.trail = p.trail; save.trails[p.trail] = 1; }
       if (p.pick) save.picks.push({ rank: r, type: p.pick.type, rarity: p.pick.rarity });
       out.push(p);
     }
@@ -377,7 +379,7 @@
 
   /* ---------------- the daily gift ---------------- seven days round and round; a missed day costs nothing */
   var GIFTS = [{ dust: 100 }, { glass: 80 }, { motes: 5 }, { dust: 150 }, { glass: 150 }, { motes: 10 }, { dust: 300, motes: 15 }];
-  function gift(save, date) { return { ready: save.gift.day !== dayStamp(date), index: save.gift.n % GIFTS.length, list: GIFTS }; }
+  function gift(save, date) { return { ready: dayStamp(date) > (save.gift.day || ''), index: save.gift.n % GIFTS.length, list: GIFTS }; }
   function claimGift(save, date) {
     var g = gift(save, date); if (!g.ready) return null; var r = GIFTS[g.index];
     save.dust += r.dust || 0; save.glass += r.glass || 0; save.motes += r.motes || 0; save.gift = { day: dayStamp(date), n: save.gift.n + 1 };
@@ -423,7 +425,7 @@
     return { id: m.id, name: m.name, text: m.text, day: m.day || 1, pay: m.pay || 1, jump: m.jump || 1, run: m.run || 1, glide: !!m.glide, glassMul: m.glassMul || 1, wispMul: m.wispMul || 1, ringMul: m.ringMul || 1 };
   }
   function daily(save, date) {
-    var st = dayStamp(date), dx = save.dx && save.dx.day === st ? save.dx : { done: false, best: 0 }, top = topRealm(save);
+    var st = dayStamp(date), dx = save.dx && save.dx.day >= st ? save.dx : { done: false, best: 0 }, top = topRealm(save);
     return { day: st, seed: hash(dayNumber(date) + 40507), realm: top, mutator: mutatorOf(date, top), done: !!dx.done, best: dx.best || 0 };
   }
 
@@ -445,7 +447,7 @@
     var realm = REALMS[run.realm] || REALMS[0], st = save.stats, P = run.perks || {}, dailyDust = 0, dailyFirst = false, memory = null, memoryDust = 0;
     var vaults = run.vaults = run.vaults || [], wisps = run.wisps || 0, rings = run.rings || 0, done = run.errandsDone || [], vd = 0;
     if (run.daily) {
-      var day = dayStamp(date); if (!save.dx || save.dx.day !== day) save.dx = { day: day, done: false, best: 0 };
+      var day = run.dailyDay || dayStamp(date); if (!save.dx || day > (save.dx.day || '')) save.dx = { day: day, done: false, best: 0 };   // the day you set out, not the day you got home
       if (run.extracted && !save.dx.done) { save.dx.done = true; dailyFirst = true; dailyDust = Math.round(150 * realm.mul); st.dailies++; }
     }
     // a daily's mutator pays once: on the first time home. After that it is practice.
@@ -456,17 +458,16 @@
     var base = eff * 0.4 * (1 + (P.glassPay || 0)) + run.beacons * 25 * (1 + (P.beaconPay || 0)) + vd * (1 + (run.vaultBonus || 0)) + wisps * 3 * (1 + (run.wispPay || 0)) + rings * 2 * (1 + (P.ringPay || 0));
     var lit = run.beaconsTotal ? Math.min(1, run.beacons / run.beaconsTotal) : 0, bonus = (1 + 0.45 * lit) * (run.extracted ? 1 : 0.5);   // every beacon lit is worth the same in every realm; night halves it
     var dusk = run.extracted ? Math.min(0.1, Math.floor((run.timeLeft || 0) / 10) * 0.01) * (1 + (P.duskPay || 0)) : 0;                    // a point for every ten seconds of daylight brought home
-    var haul = Math.round(base * bonus * mul * (1 + dusk)), errandDust = Math.round(done.length * 30 * realm.mul * (1 + (P.errandPay || 0)));
+    var haul = Math.round(base * bonus * mul * (1 + dusk)), errandDust = Math.round(done.length * 30 * realm.mul * (1 + (P.errandPay || 0)) * (run.extracted ? 1 : 0.5));
     var glass = Math.round(eff * realm.mul * gm * (run.extracted ? 1 : 0.5));
-    if (run.memory) { st.memories++; if (save.lore < LORE.length) { memory = LORE[save.lore]; save.lore++; memoryDust = 60; } else memoryDust = 20; }   // past the last page, an echo still pays a little
+    if (run.memory) { st.memories++; if (save.lore < LORE.length) { memory = LORE[save.lore]; save.lore++; memoryDust = 60; } else memoryDust = 20; if (!run.extracted) memoryDust = Math.round(memoryDust / 2); }   // past the last page, an echo still pays a little
     var dust = haul + errandDust + dailyDust + memoryDust, before = rankOf(save.xp).rank, g = gradeOf(run);
     if (run.daily && dust > save.dx.best) save.dx.best = dust;
     save.dust += dust; save.glass += glass; save.xp += dust;
     st.runs++; st.beacons += run.beacons; st.vaults += vaults.length; st.glass += run.shards; st.falls += run.falls || 0; st.wisps += wisps; st.rings += rings; st.errands += done.length;
     vaults.forEach(function (k) { st.vk[k] = (st.vk[k] || 0) + 1; });
     if (run.flowPeak >= 1) st.flows++;
-    if (save.buddy && save.climbers[save.buddy]) st.buddy++;
-    setsOf(save).forEach(function (s) { if (s.n >= 3) st.sets[s.id] = 1; });
+    if (run.extracted) { if (save.buddy && save.climbers[save.buddy]) st.buddy++; setsOf(save).forEach(function (s) { if (s.n >= 3) st.sets[s.id] = 1; }); }
     st.grades[g.grade] = (st.grades[g.grade] || 0) + 1;
     if (!st.bg[run.realm] || GRADES.indexOf(g.grade) < GRADES.indexOf(st.bg[run.realm])) st.bg[run.realm] = g.grade;
     if (run.extracted) { st.extracts++; if (run.beacons >= run.beaconsTotal) st.perfect[run.realm] = (st.perfect[run.realm] || 0) + 1; if (!run.falls) st.clean++; if (run.timeLeft >= 45) st.early++; }
@@ -546,11 +547,14 @@
     for (var i = 0; out.length < 3 && i < DAILY_POOL.length * 2; i++) { var d = DAILY_POOL[(n * 7 + i * 5) % DAILY_POOL.length]; if (used[d.k] || (d.rank || 1) > (rank || 1)) continue; used[d.k] = 1; out.push({ id: 'd-' + d.k, k: d.k, n: d.n, name: d.name, dust: 80 }); }
     return out;
   }
-  function rollDay(save, date) { var st = dayStamp(date); if (save.daily.day !== st) save.daily = { day: st, prog: {}, claimed: {} }; }
+  // A day only ever rolls forward: setting the clock back, or flying west over midnight, pays nothing twice.
+  // The day's three deeds are chosen when it starts and kept, so ranking up at noon does not swap them.
+  function rollDay(save, date) { var st = dayStamp(date); if (st > (save.daily.day || '')) save.daily = { day: st, prog: {}, claimed: {}, ids: dailies(date, rk(save)).map(function (d) { return d.k; }) }; }
   function bump(save, k, n, date) { if (!n) return; rollDay(save, date); save.daily.prog[k] = (save.daily.prog[k] || 0) + n; }
   function missionList(save, date) {
     rollDay(save, date);
-    var out = dailies(date, rk(save)).map(function (d) { var have = Math.min(d.n, save.daily.prog[d.k] || 0); return { id: d.id, daily: true, g: 'today', name: d.name, text: 'Today', dust: d.dust, motes: 0, have: have, n: d.n, done: have >= d.n, claimed: !!save.daily.claimed[d.id] }; });
+    var today = save.daily.ids ? save.daily.ids.map(function (k) { var d = DAILY_POOL.filter(function (q) { return q.k === k; })[0]; return d && { id: 'd-' + d.k, k: d.k, n: d.n, name: d.name, dust: 80 }; }).filter(Boolean) : dailies(date, rk(save));
+    var out = today.map(function (d) { var have = Math.min(d.n, save.daily.prog[d.k] || 0); return { id: d.id, daily: true, g: 'today', name: d.name, text: 'Today', dust: d.dust, motes: 0, have: have, n: d.n, done: have >= d.n, claimed: !!save.daily.claimed[d.id] }; });
     MISSIONS.forEach(function (m) { var have = Math.min(m.n, m.of(save)); out.push({ id: m.id, daily: false, g: m.g, name: m.name, text: m.text, dust: m.dust, motes: m.motes || 0, have: have, n: m.n, done: have >= m.n, claimed: !!save.claimed[m.id] }); });
     return out;
   }
@@ -564,7 +568,7 @@
 
   var api = { CLIMBERS: CLIMBERS, RELICS: RELICS, SETS: SETS, REALMS: REALMS, BANNERS: BANNERS, LORE: LORE, TRAILS: TRAILS, MUTATORS: MUTATORS, GIFTS: GIFTS, GROUPS: GROUPS, MOTE_COST: MOTE_COST, byId: byId, setById: setById,
     MOVE_TEXT: MOVE_TEXT, fxText: fxText, COST: COST, MAX_STARS: MAX_STARS, MAX_RELIC: MAX_RELIC, MAX_LEVEL: MAX_LEVEL, MAX_RANK: MAX_RANK, SLOTS: SLOTS, HARD_PITY: HARD_PITY,
-    costOf: costOf, DUST_CAP: DUST_CAP, fresh: fresh, load: load, persist: persist, reset: reset, migrate: migrate, rankOf: rankOf, rankNeed: rankNeed, effectsOf: effectsOf, setsOf: setsOf, build: build,
+    costOf: costOf, DUST_CAP: DUST_CAP, RATES: RATES, fresh: fresh, load: load, persist: persist, reset: reset, migrate: migrate, rankOf: rankOf, rankNeed: rankNeed, effectsOf: effectsOf, setsOf: setsOf, build: build,
     featured: featured, rate5: rate5, pull: pull, grant: grant, maxed: maxed, moteCost: moteCost, exchange: exchange,
     levelCost: levelCost, levelUp: levelUp, setLead: setLead, setBuddy: setBuddy,
     pathAt: pathAt, pathSync: pathSync, choices: choices, choose: choose, trailColor: trailColor, setTrail: setTrail, gift: gift, claimGift: claimGift,

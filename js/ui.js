@@ -197,6 +197,7 @@
     body.appendChild(el('p', 'rates', 'Five-star 2.5%, rising from call 36 and certain by 50: about 4% of calls all told. Four-star 13%, and one in every ten at least: about 16% all told. Of the four-stars, ' + (rel ? 'three in four are relics' : 'six in ten are climbers') + '. Three-star falls are relics, and never one you have finished while another is not. Ten at once costs a tenth less.<br>Each sky keeps its own count, and every call leaves a starmote for the Exchange.<br>Stardust comes only from playing: expeditions, deeds, the Path.'));
   }
   function call(n) {
+    if (queue) return;                                          // one reveal at a time
     if (save.dust < D.costOf(n)) { Sfx.deny(); Game.toast('Not enough stardust', n > 1 && save.dust >= D.COST ? 'Enough for single calls, though.' : 'Bring some home from an expedition.', 2.4); return; }
     var out = D.pull(save, n, null, null, sub.summon); if (!out) return;
     // put new things to use without a trip through the menus: the first climber you call leads, and a new relic fills an empty slot
@@ -218,7 +219,7 @@
       var it = D.byId[exSel], own = ownOf(it), cost = D.moteCost(it.id), full = D.maxed(save, it.id), d, bt = btn('btn', full ? 'Complete' : 'Trade <small>' + ic('mote') + cost + '</small>'); bt.disabled = full;
       tap(bt, function () {
         if (save.motes < cost) { Sfx.deny(); Game.toast('Not enough starmotes', 'You need ' + (cost - save.motes) + ' more. Every call leaves one.', 2.6); return; }
-        var res = D.exchange(save, it.id); if (!res) return; Game.persist(); reveal([res], function () { openSheet('summon', null, 'exchange'); });
+        if (queue) return; var res = D.exchange(save, it.id); if (!res) return; Game.persist(); reveal([res], function () { openSheet('summon', null, 'exchange'); });
       });
       if (it.type === 'relic') d = relicDetail(it, null, null);
       else { d = el('div', 'detail box'); d.appendChild(el('div', 'd-top', '<div><h3>' + esc(it.name) + '</h3><p>' + esc(it.title) + '</p></div>' + stars(it.rarity, it.rarity, 'r' + it.rarity))); d.appendChild(el('p', 'quote', esc(it.line))); d.appendChild(fxList(it.kit)); }
@@ -237,8 +238,9 @@
   }
 
   /* the reveal: a list of results falls one star at a time, then hands back to whoever asked */
-  var queue = null, qi = 0, plateOn = false, after = null;
+  var queue = null, qi = 0, plateOn = false, after = null, skipped = false;
   function reveal(out, back, calls) {
+    skipped = false;
     queue = out; qi = 0; plateOn = false; after = back;
     closeSheet(true); $('#rv-sum').classList.remove('on'); $('#rv-plate').classList.remove('on'); $('#rv-tap').style.visibility = 'hidden'; $('#rv-skip').style.display = out.length > 1 ? '' : 'none';
     $('#rv-motes').innerHTML = calls ? ic('mote', 'mote') + '+' + calls + ' starmotes' : '';
@@ -246,7 +248,7 @@
   }
   function nextStar() {
     if (!queue) return; var res = queue[qi]; $('#rv-plate').classList.remove('on'); $('#rv-tap').style.visibility = 'hidden';
-    Game.cineStar(res.rarity, qi > 0, function () { if (!queue) return; Game.cineShow(res); setTimeout(function () { if (queue && queue[qi] === res) showPlate(res); }, res.rarity === 5 ? 650 : 320); });
+    Game.cineStar(res.rarity, qi > 0, function () { if (!queue || skipped) return; Game.cineShow(res); setTimeout(function () { if (queue && queue[qi] === res && !skipped) showPlate(res); }, res.rarity === 5 ? 650 : 320); });
   }
   function showPlate(res) {
     var it = D.byId[res.id], rf = res.refund; $('#rv-stars').className = 'stars r' + res.rarity; $('#rv-stars').innerHTML = stars(res.rarity).replace(/^<span[^>]*>|<\/span>$/g, '');
@@ -256,6 +258,7 @@
     $('#rv-line').textContent = res.isNew ? it.line : ''; $('#rv-plate').classList.add('on'); $('#rv-tap').style.visibility = ''; plateOn = true;
   }
   function summary() {
+    skipped = true; if (Game.cineSkip) Game.cineSkip();        // whatever was still falling stops: no flash or fanfare over the summary
     var grid = $('#rv-grid'); grid.innerHTML = ''; grid.style.gridTemplateColumns = queue.length > 5 ? '' : 'repeat(' + Math.max(3, queue.length) + ',1fr)';
     queue.forEach(function (res) { grid.appendChild(card(D.byId[res.id], { tag: res.isNew ? 'New' : res.refund ? '' : '+1', tagCls: res.isNew ? '' : 'lv' })); });
     $('#rv-plate').classList.remove('on'); $('#rv-tap').style.visibility = 'hidden'; $('#rv-skip').style.display = 'none'; $('#rv-sum').classList.add('on'); plateOn = false;
@@ -326,7 +329,7 @@
     d.appendChild(el('p', 'note left', 'Rank ' + rank + ': ' + esc(D.pathAt(rank).label.replace(/^A/, 'a')) + '. Take your time; it will wait.'));
     if (pickSel) {
       var it = D.byId[pickSel], own = ownOf(it), bx, bt = btn('btn', own ? 'Take another' : 'Take it');
-      tap(bt, function () { var res = D.choose(save, rank, it.id); if (!res) return; pickSel = null; Game.persist(); reveal([res], function () { openSheet('missions', null, 'path'); }); });
+      tap(bt, function () { if (queue) return; var res = D.choose(save, rank, it.id); if (!res) return; pickSel = null; Game.persist(); reveal([res], function () { openSheet('missions', null, 'path'); }); });
       if (it.type === 'relic') bx = relicDetail(it, null, bt);
       else { bx = el('div', 'detail box'); bx.appendChild(el('div', 'd-top', '<div><h3>' + esc(it.name) + '</h3><p>' + esc(it.title) + '</p></div>' + stars(it.rarity, it.rarity, 'r' + it.rarity))); bx.appendChild(el('p', 'quote', esc(it.line))); bx.appendChild(fxList(it.kit)); bx.appendChild(bt); }
       d.appendChild(bx);

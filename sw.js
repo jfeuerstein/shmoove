@@ -1,7 +1,7 @@
 // The game that lived at this address before (SKITCH) installed a cache-first service worker at
 // this same path. This one replaces it: it takes over at once, deletes every cache, unregisters
-// itself and reloads open pages, so nobody is left looking at the old game. Shmoove itself does
-// not use a service worker.
+// itself and reloads open pages, so nobody is left looking at the old game. Shmoove's own
+// offline cache is a different file, offline.js.
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {

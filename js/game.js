@@ -9,7 +9,8 @@
   var store = null; try { store = window.localStorage; store.getItem('x'); } catch (e) { store = null; }
   var save = D.load(store);
   var Game = window.Game = { save: save, mode: 'load', stage: { t: 0.5, dist: 8.2, h: 2.3, lookY: 1.5, shift: 0, spin: 0.07 }, on: {} };
-  Game.persist = function () { D.persist(store, save); };
+  var saveWarned = false;
+  Game.persist = function () { var okk = false; try { if (store) { store.setItem('shmoove-save-v1', JSON.stringify(save)); okk = true; } } catch (e) { okk = false; } if (!okk && !saveWarned) { saveWarned = true; setTimeout(function () { toast('Progress cannot be saved here', 'This browser is blocking storage. Private browsing does that.', 6); }, 1500); } };
   function opt(k, d) { return save.opt && save.opt[k] != null ? save.opt[k] : d; }
   function buzz(ms) { try { if (navigator.vibrate && opt('haptics', true)) navigator.vibrate(ms); } catch (e) { /* unsupported */ } }
 
@@ -35,7 +36,7 @@
   function front() { var a = T.gate.rot * Math.PI / 2; return [Math.sin(a), Math.cos(a)]; }
 
   function goHome() {
-    paused = false; run = null; if (!T || T.seed !== HOME_SEED || T.tier !== 0) setWorld(HOME_SEED, 0, 'dawn');
+    paused = false; run = null; $('#vig').style.opacity = 0; if (!T || T.seed !== HOME_SEED || T.tier !== 0) setWorld(HOME_SEED, 0, 'dawn');
     T.beacons.forEach(function (b, i) { G.lightBeacon(W, i); });
     setHero(save.active); var f = front(); cam.yaw = Math.atan2(f[0], f[1]) + 0.35; Game.stage.t = 0.52; Game.stage.shift = 0; Game.stage.dist = 8.2; Game.stage.h = 2.3; Game.stage.lookY = 1.5; Game.stage.spin = 0.07;
     setMode('home'); Sfx.music('home'); if (Game.on.home) Game.on.home();
@@ -45,12 +46,12 @@
   /* ---------------- a run ---------------- */
   var run = null, acc = 0;
   function startRun(o) {
-    o = o || {}; var dl = o.daily && D.daily ? D.daily(save) : null, mut = dl ? dl.mutator : null, realm = D.REALMS[o.first ? 0 : dl ? dl.realm : Math.min(save.realm, D.REALMS.length - 1)], seed = o.first ? FIRST_SEED : dl ? dl.seed >>> 0 : (Math.random() * 4294967296) >>> 0, kit = D.build(save, S);
+    o = o || {}; var dl = o.daily && D.daily ? D.daily(save) : null, mut = dl ? dl.mutator : null, realm = D.REALMS[o.first ? 0 : dl ? dl.realm : Math.min(save.realm, D.topRealm ? D.topRealm(save) : 0, D.REALMS.length - 1)], seed = o.first ? FIRST_SEED : dl ? dl.seed >>> 0 : (Math.random() * 4294967296) >>> 0, kit = D.build(save, S);
     setWorld(seed, realm.id, realm.theme, mut ? { wispMul: mut.wispMul || 1, ringMul: mut.ringMul || 1 } : o.first ? { near: true } : null); setHero(save.active);
     if (mut) { var mj = mut.jump || 1, mr = mut.run || 1; kit.t.jumpHeight *= mj; kit.t.apexTime *= Math.sqrt(mj); kit.t.runSpeed *= mr; kit.t.maxSpeed *= mr; if (mut.glide && !kit.m.glide) { kit.m.glide = true; kit.R.moves.push('glide'); } }
     var sp = T.start(), p = S.makePlayer(sp.x, sp.y, sp.z, sp.yaw), day = Math.round((realm.day + kit.R.day) * (mut && mut.day || 1));
     run = { p: p, cfg: { m: kit.m, t: kit.t }, R: kit.R, realm: realm.id, day: day, left: day, started: false, shards: 0, streak: 0, streakT: 0, beacons: 0, vaults: [], falls: 0, saves: kit.R.saves, over: false, gateT: 0, leftHub: false, stepT: 0, tickT: 0, hint: save.stats.runs < 2 ? 1 : 0, hintT: 0, t0: time, fade: 0, respawnT: 0, endT: 0, lastIsle: null,
-      wisps: 0, rings: 0, flow: 0, flowT: 0, flowOn: false, flowPeak: 0, invuln: 0, guard: kit.R.wispGuard || 0, boons: [], picking: false, memory: false, daily: !!dl, mutator: mut, payMul: mut && mut.pay || 1, glassMul: mut && mut.glassMul || 1, baseRun: kit.t.runSpeed, baseMax: kit.t.maxSpeed, trail: D.trailColor ? D.trailColor(save) : null,
+      wisps: 0, rings: 0, flow: 0, flowT: 0, flowOn: false, flowPeak: 0, invuln: 0, guard: kit.R.wispGuard || 0, boons: [], picking: false, memory: false, daily: !!dl, dailyDay: dl ? dl.day : null, mutator: mut, payMul: mut && mut.pay || 1, glassMul: mut && mut.glassMul || 1, baseRun: kit.t.runSpeed, baseMax: kit.t.maxSpeed, trail: D.trailColor ? D.trailColor(save) : null,
       errands: (D.pickErrands ? D.pickErrands(seed, realm.id) : []).map(function (e) { return { id: e.id, k: e.k, n: e.n, name: e.name, done: false }; }) };
     p.stam = S.pipCount(run.cfg);
     cam.yaw = sp.yaw + Math.PI; cam.pitch = 0.3; cam.dist = 11; cam.manual = 0; focus.set(sp.x, sp.y + 1.3, sp.z);
@@ -67,8 +68,8 @@
     if (!run || run.over) return; run.over = true; run.extracted = extracted;
     run.errands.forEach(function (e) { if (!e.done && errandMet(e, true)) e.done = true; });
     var res = D.settle(save, { realm: run.realm, shards: run.shards, beacons: run.beacons, beaconsTotal: T.beacons.length, vaults: run.vaults, vaultsTotal: T.vaults.length, extracted: extracted, falls: run.falls, timeLeft: run.left, dustBonus: run.R.dust, vaultBonus: run.R.vault,
-      wisps: run.wisps, rings: run.rings, wispPay: run.R.wispPay || 0, flowPeak: run.flowPeak, flowShards: run.flowShards, perks: run.R, errandsDone: run.errands.filter(function (e) { return e.done; }).map(function (e) { return e.id; }), errandsTotal: run.errands.length, memory: run.memory, daily: run.daily, payMul: run.payMul, glassMul: run.glassMul });
-    $('#app').classList.remove('boon'); run.picking = false;
+      wisps: run.wisps, rings: run.rings, wispPay: run.R.wispPay || 0, flowPeak: run.flowPeak, flowShards: run.flowShards, perks: run.R, errandsDone: run.errands.filter(function (e) { return e.done; }).map(function (e) { return e.id; }), errandsTotal: run.errands.length, memory: run.memory, daily: run.daily, dailyDay: run.dailyDay, payMul: run.payMul, glassMul: run.glassMul });
+    $('#app').classList.remove('boon'); run.picking = false; run.respawnT = 0; run.fade = 0; run.invuln = 0; $('#vig').style.opacity = 0; rig.root.visible = true;
     Game.persist(); run.res = res; clearInput();
     if (extracted) { Sfx.extract(); parts.emit(60, run.p.x, run.p.y + 1, run.p.z, { color: 0xffd774, speed: 5, life: 1.2, size: 0.7, g: 1 }); buzz([20, 40, 20]); }
     else { Sfx.nightfall(); buzz([40, 60, 90]); }
@@ -308,6 +309,7 @@
       var f = 0.5 - 0.5 * Math.cos(time * 6.283 / mv.period + mv.phase), nx = mv.bx + mv.dx * f, nz = mv.bz + mv.dz * f, ny = mv.by + mv.dy * f, mx = nx - (s.x0 + s.x1) / 2, mz = nz - (s.z0 + s.z1) / 2, my = ny - s.y1;
       s.x0 += mx; s.x1 += mx; s.z0 += mz; s.z1 += mz; s.y0 += my; s.y1 += my;
       if (P.grounded && P.gs === s) { P.x += mx; P.z += mz; P.y += my; hintOnce('ferry', 'A ferry', 'It crosses on its own. Ride it or race it.'); }
+      else if (P.ws === s && (P.state === 'hang' || P.state === 'wall' || P.state === 'climb' || P.state === 'mantle')) { P.x += mx; P.z += mz; P.y += my; if (P.mant) { P.mant.x0 += mx; P.mant.x1 += mx; P.mant.z0 += mz; P.mant.z1 += mz; P.mant.y0 += my; P.mant.y1 += my; } }
     }
     for (i = 0; i < T.wisps.length; i++) {
       var w = T.wisps[i]; if (!w.alive) continue;
@@ -342,7 +344,7 @@
       var c = T.crumbles[i];
       if (c.gone) { c.back -= dt; if (c.back <= 0 && !(P.x > c.s.x0 - 0.5 && P.x < c.s.x1 + 0.5 && P.z > c.s.z0 - 0.5 && P.z < c.s.z1 + 0.5 && P.y < c.s.y1 + 0.2 && P.y > c.s.y0 - 2)) { c.gone = false; c.t = 0; T.solids.push(c.s); } continue; }
       if (c.t > 0 || (P.grounded && P.gs === c.s)) { if (c.t === 0) { Sfx.mantle(); hintOnce('crumble', 'Crumbling stones', 'They drop a moment after you land. Keep moving.'); } c.t += dt; }
-      if (c.t > 0.8) { c.gone = true; c.back = 5; var ix = T.solids.indexOf(c.s); if (ix >= 0) T.solids.splice(ix, 1); parts.emit(14, (c.s.x0 + c.s.x1) / 2, c.s.y1, (c.s.z0 + c.s.z1) / 2, { color: 0xfff2d8, speed: 2.4, life: 0.6, size: 0.5, g: 6 }); Sfx.land(9); }
+      if (c.t > 0.8) { c.gone = true; c.back = 5; var ix = T.solids.indexOf(c.s); if (ix >= 0) T.solids.splice(ix, 1); if (P.ws === c.s && (P.state === 'hang' || P.state === 'wall' || P.state === 'climb' || P.state === 'mantle')) { P.state = 'air'; P.mant = null; P.ws = null; } parts.emit(14, (c.s.x0 + c.s.x1) / 2, c.s.y1, (c.s.z0 + c.s.z1) / 2, { color: 0xfff2d8, speed: 2.4, life: 0.6, size: 0.5, g: 6 }); Sfx.land(9); }
     }
     for (i = 0; i < T.drafts.length; i++) { var dr = T.drafts[i]; if ((frameN & 3) === 0 && Math.abs(dr.x - P.x) < 45 && Math.abs(dr.z - P.z) < 45) { var da = Math.random() * 6.283, rr = Math.random() * dr.r; parts.emit(1, dr.x + Math.cos(da) * rr, dr.y0 + Math.random() * 6, dr.z + Math.sin(da) * rr, { color: 0xcffff4, speed: 0.2, life: 1.4, size: 0.35, g: -5, spread: 0.1 }); } }
     var m = T.memory; if (m && !m.taken) { var ex = m.x - P.x, ey = m.y - (P.y + 0.9), ez = m.z - P.z; if (ex * ex + ey * ey + ez * ez < 3.4) { m.taken = true; run.memory = true; Sfx.levelUp(); buzz([10, 30, 10]); parts.emit(40, m.x, m.y, m.z, { color: 0xffe9a0, speed: 4, life: 1.1, size: 0.6, g: 1 }); toast('A memory', 'Someone left this here. Read it in your journal when you are home.', 3.2); } }
@@ -380,7 +382,7 @@
     picks.forEach(function (b) {
       var e = document.createElement('button'); e.type = 'button'; e.className = 'bn-card' + (b.move ? ' move' : '');
       var h = document.createElement('b'), tg = document.createElement('em'), tx = document.createElement('span'); h.textContent = b.name; tg.textContent = b.move ? 'Move' : 'Boon'; tx.textContent = b.text; e.appendChild(h); e.appendChild(tg); e.appendChild(tx);
-      e.addEventListener('click', function () { if (!run || !run.picking) return; b.apply(run); run.boons.push(b.name); if (b.move) run.moveBoon = true; run.picking = false; app.classList.remove('boon'); run.p.stam = S.pipCount(run.cfg); syncButtons(); hudPips(true); Sfx.levelUp(); buzz(20); clearInput(); lastTs = 0; toast(b.name, 'Yours until you are home.', 2); });
+      e.addEventListener('click', function () { if (!run || !run.picking) return; Sfx.unlock(); b.apply(run); run.boons.push(b.name); if (b.move) run.moveBoon = true; run.picking = false; app.classList.remove('boon'); run.p.stam = S.pipCount(run.cfg); syncButtons(); hudPips(true); Sfx.levelUp(); buzz(20); clearInput(); lastTs = 0; toast(b.name, 'Yours until you are home.', 2); });
       box.appendChild(e);
     });
     run.picking = true; app.classList.add('boon'); clearInput();
@@ -465,6 +467,7 @@
     cine.rate = 5; heroLight.position.set(g.x + f[0] * 3, g.y + 3.2, g.z + f[1] * 3); heroLight.intensity = 1.5; heroLight.color.setHex(res.rarity === 5 ? 0xffe2a0 : res.rarity === 4 ? 0xe2ccff : 0xd8e6ff);
     Sfx.reveal(res.rarity);
   };
+  Game.cineSkip = function () { if (cine) cine.fall = null; if (star) star.visible = false; };
   Game.cineEnd = function () { clearShown(); cine = null; if (star) star.visible = false; T.shards.forEach(function (s) { s.taken = false; }); goHome(); };
   function cineUpdate(dt) {
     if (!cine) return; var fl = cine.fall;
@@ -506,8 +509,9 @@
     }
     if (run && playing) { var P = run.p, g0 = S.groundAt(T, P.x, P.z, P.y + 0.3), hgt = P.y - g0.y, ss = Math.max(0.45, 1 - hgt / 16); blob.visible = g0.y > -1e5 && hgt > 0.25; blob.position.set(P.x, g0.y + 0.04, P.z); blob.scale.set(ss, ss, ss); blob.material.opacity = 0.35 + 0.5 * ss; rig.root.visible = !(run.respawnT > 0) && !(run.invuln > 0 && (frameN & 4)); } else blob.visible = false;
     // each realm has its own weather drifting past the camera
-    var wx = G.theme && G.theme.weather; if (wx && (frameN % wx.every) === 0) parts.emit(1, focus.x + (Math.random() - 0.5) * 26, focus.y + wx.y0 + Math.random() * 9, focus.z + (Math.random() - 0.5) * 26, wx);
-    env.setTime(curT); env.update(dt, camera, focus, T.seaY); G.fxUpdate(W, dt, camera, time); shardFx.update(time); parts.update(dt, app.clientHeight * G.pr);
+    var wx = G.theme && G.theme.weather; if (wx && (frameN % wx.every) === 0 && !(run && (paused || run.picking))) parts.emit(1, focus.x + (Math.random() - 0.5) * 26, focus.y + wx.y0 + Math.random() * 9, focus.z + (Math.random() - 0.5) * 26, wx);
+    var still = playing && (paused || run.picking) ? 0 : dt;
+    env.setTime(curT); env.update(still, camera, focus, T.seaY); G.fxUpdate(W, still, camera, time); shardFx.update(time); parts.update(still, app.clientHeight * G.pr);
     G.renderer.render(scene, camera);
     // if the phone cannot keep up, give back some resolution
     qT += raw; qN++;
@@ -535,7 +539,8 @@
     }).catch(function (err) { $('#l-msg').textContent = 'The islands would not load. Check your connection and open the game again.'; if (window.console) console.error(err); });
   }
   $('#b-pause').addEventListener('click', function () { if (Game.mode === 'play' && run && !run.over) { Sfx.ui(); setPaused(true); } });
-  $('#b-resume').addEventListener('click', function () { Sfx.ui(); setPaused(false); });
+  $('#b-resume').addEventListener('click', function () { Sfx.unlock(); Sfx.ui(); setPaused(false); });
+  ctl.addEventListener('pointerup', function () { Sfx.unlock(); });
   $('#b-quit').addEventListener('click', function () { Sfx.uiBack(); setPaused(false); if (run && !run.over) { toast('You turned back', 'Half of what you carried is lost.', 2); endRun(false); } });
   document.addEventListener('visibilitychange', function () { if (document.hidden && Game.mode === 'play' && run && !run.over) setPaused(true); lastTs = 0; });
   window.__shmoove = { get run() { return run; }, get T() { return T; }, cam: cam, pad: pad, endRun: endRun, Game: Game };

@@ -2,8 +2,8 @@
 // game that used to live at this address.) Code is fetched fresh when there is a network and falls back to the
 // cache when there is not; models, fonts and icons never change under a given name, so they are served from
 // the cache first. Bump VERSION when the list of files changes.
-var VERSION = 'shmoove-v3';
-var CORE = ['./', 'index.html', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png',
+var VERSION = 'shmoove-v4';
+var CORE = ['./', 'index.html', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png',
   'vendor/three.min.js', 'vendor/meshopt_decoder.js', 'vendor/GLTFLoader.js',
   'js/sim.js', 'js/world.js', 'js/data.js', 'js/audio.js', 'js/gfx.js', 'js/game.js', 'js/ui.js',
   'assets/anims.glb', 'assets/props.glb',
@@ -19,10 +19,19 @@ self.addEventListener('activate', function (e) {
 self.addEventListener('fetch', function (e) {
   var req = e.request, url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== self.location.origin) return;
-  var stable = /\/(assets|vendor)\/|\.png$|\.svg$/.test(url.pathname);
-  function put(res) { if (res && res.ok) { var copy = res.clone(); caches.open(VERSION).then(function (c) { c.put(req, copy); }); } return res; }
+  var stable = /\/(assets|vendor)\/|\.png$|\.svg$/.test(url.pathname), page = req.mode === 'navigate';
+  function put(res) { if (res && res.ok) { var copy = res.clone(); e.waitUntil(caches.open(VERSION).then(function (c) { return c.put(req, copy); })); } return res; }
+  function cached() { return caches.match(req, { ignoreSearch: true }).then(function (hit) { return hit || (page ? caches.match('index.html') : undefined); }); }
   // models, fonts and libraries: answer from the cache at once, and fetch a fresh copy behind it for next time, so a
   // changed file under the same name reaches returning players on their second visit rather than never
-  if (stable) e.respondWith(caches.match(req).then(function (hit) { var fresh = fetch(req).then(put).catch(function () { return hit; }); if (hit) { e.waitUntil(fresh); return hit; } return fresh; }));
-  else e.respondWith(fetch(req).then(put).catch(function () { return caches.match(req, { ignoreSearch: true }).then(function (hit) { return hit || caches.match('index.html'); }); }));
+  if (stable) { e.respondWith(caches.match(req).then(function (hit) { var fresh = fetch(req).then(put).catch(function () { return hit; }); if (hit) { e.waitUntil(fresh); return hit; } return fresh; })); return; }
+  // code: the network first, but not for ever. A weak signal, a failed request or an error page during a deploy all
+  // fall back to the copy already held, so a cached game never waits on a bad connection.
+  e.respondWith(new Promise(function (resolve) {
+    var done = false, timer = setTimeout(function () { cached().then(function (hit) { if (hit && !done) { done = true; resolve(hit); } }); }, 3000);
+    fetch(req).then(function (res) {
+      clearTimeout(timer); if (done) { put(res); return; }
+      if (res.ok) { done = true; resolve(put(res)); } else cached().then(function (hit) { if (!done) { done = true; resolve(hit || res); } });
+    }).catch(function () { clearTimeout(timer); cached().then(function (hit) { if (!done) { done = true; resolve(hit || Response.error()); } }); });
+  }));
 });

@@ -1,7 +1,8 @@
 // Crosses every bridge of generated archipelagos in both directions with the starting kit only (run, jump, ledge grab,
 // wall kick), and wall-kicks up every vault chimney. usage: node tests/bot.js [seeds] ; node tests/bot.js trace <seed> <tier> <bridge> <dir>
-const S = require('../js/sim.js'), Wd = require('../js/world.js');
-function cfg0() { const m = {}; for (const k in S.DEFAULT_M) m[k] = false; m.ledge = true; m.wallKick = true; return { m, t: Object.assign({}, S.DEFAULT_T, { pips: 0 }) }; }
+const S = require('../js/sim.js'), Wd = require('../js/world.js'), D = require('../js/data.js');
+// the starting kit as the game builds it: Pip, no stars, nothing carried
+function cfg0() { const k = D.build(D.fresh(), S); return { m: k.m, t: k.t }; }
 function cross(T, way, trace) {
   const s0 = way[0], s1 = way[1];
   const cl = (v, a, b) => Math.min(Math.max(v, a), b);
@@ -48,7 +49,13 @@ function chimney(T, c) {
   return false;
 }
 if (process.argv[2] === 'trace') { const T = Wd.Isles(+process.argv[3], +process.argv[4]), b = T.bridges[+process.argv[5]]; console.log(JSON.stringify(cross(T, +process.argv[6] ? b.way.slice().reverse() : b.way, true))); process.exit(0); }
-const N = +process.argv[2] || 60; let fails = 0, nb = 0, nc = 0, st = { isles: 0, shards: 0, solids: 0, vaults: {}, maps: 0 };
+function springTo(T, sp, tx, ty, tz) {
+  const p = S.makePlayer((sp.x0 + sp.x1) / 2, sp.y1 + 0.5, (sp.z0 + sp.z1) / 2, 0), c = cfg0();
+  for (let t = 0; t < 6; t += 1 / 120) { let dx = tx - p.x, dz = tz - p.z; const d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d; if (d < 0.3) dx = dz = 0; let jump = false; if (p.state === 'hang') { jump = Math.round(t * 120) % 20 < 3; dx = -p.wnx; dz = -p.wnz; }
+    S.step(p, T, c, { mx: dx, mz: dz, jump, dive: false, crouch: false, grab: false }, 1 / 120); p.ev.length = 0; if (p.grounded && Math.abs(p.y - ty) < 0.1 && Math.hypot(p.x - tx, p.z - tz) < 2.4) return true; }
+  return false;
+}
+const N = +process.argv[2] || 60; let fails = 0, nb = 0, nc = 0, nf = 0, st = { isles: 0, shards: 0, solids: 0, vaults: {}, maps: 0 };
 for (let seed = 1; seed <= N; seed++) for (let tier = 0; tier < Wd.TIERS.length; tier++) {
   const sd = seed * 7919 + tier, T = Wd.Isles(sd, tier);
   st.maps++; st.isles += T.isles.length; st.shards += T.shards.length; st.solids += T.solids.length; T.vaults.forEach(v => st.vaults[v.kind] = (st.vaults[v.kind] || 0) + 1);
@@ -63,8 +70,12 @@ for (let seed = 1; seed <= N; seed++) for (let tier = 0; tier < Wd.TIERS.length;
   T.movers.forEach(m => { const s = m.s, near = T.isles.some(a => Math.max(a.base.x0 - s.x1, s.x0 - a.base.x1, a.base.z0 - s.z1, s.z0 - a.base.z1) < 0.8 && Math.abs(a.h - s.y1) < 0.05); if (!near) { fails++; console.log('F', sd, tier, 'ferry does not dock'); } });
   T.wisps.forEach(w => { if (!w.sky && T.isles[T.hub] && Math.abs(w.x - T.isles[T.hub].cx) < 9 && Math.abs(w.z - T.isles[T.hub].cz) < 9) { fails++; console.log('F', sd, tier, 'wisp on the gate island'); } });
   // the same seed must give the same world
-  const T2 = Wd.Isles(sd, tier); if (JSON.stringify(T.solids) !== JSON.stringify(T2.solids)) { fails++; console.log('F', sd, tier, 'not deterministic'); }
+  const flat = (W) => JSON.stringify([W.solids, W.shards, W.rings, W.drafts, W.wisps, W.memory, W.beacons, W.vaults, W.decor, W.gate, W.spawn, W.movers.map(m => [m.dx, m.dz, m.dy, m.period, m.phase]), W.crumbles.map(c => c.s)]);
+  if (flat(T) !== flat(Wd.Isles(sd, tier))) { fails++; console.log('F', sd, tier, 'not deterministic'); }
+  // a spring-fed beacon can be reached from its spring, and a ferry docks at both ends
+  T.isles.filter(a => a.sub === 'float').forEach(a => { nf++; const b = T.beacons.find(q => q.isle === a.i), sp = T.springs.find(s => Math.abs((s.x0 + s.x1) / 2 - a.cx) < 1 && Math.abs((s.z0 + s.z1) / 2 - a.cz) < 1); if (!springTo(T, sp, b.x + (a.cx - b.x) * 0.33, b.y, b.z + (a.cz - b.z) * 0.33)) { fails++; console.log('F', sd, tier, 'float beacon out of reach'); } });
+  T.movers.forEach(m => { const s = m.s, x1 = s.x1 + m.dx, x0 = s.x0 + m.dx, z0 = s.z0 + m.dz, z1 = s.z1 + m.dz, y = s.y1 + m.dy; if (!T.isles.some(a => Math.max(a.base.x0 - x1, x0 - a.base.x1, a.base.z0 - z1, z0 - a.base.z1) < 0.8 && Math.abs(a.h - y) < 0.05)) { fails++; console.log('F', sd, tier, 'ferry does not dock at the far side'); } });
 }
-console.log('maps', st.maps, 'bridge crossings', nb, 'chimneys', nc, 'fails', fails);
+console.log('maps', st.maps, 'bridge crossings', nb, 'chimneys', nc, 'spring beacons', nf, 'fails', fails);
 console.log('per map: isles', (st.isles / st.maps).toFixed(1), 'shards', (st.shards / st.maps).toFixed(0), 'solids', (st.solids / st.maps).toFixed(0), 'vaults', JSON.stringify(st.vaults));
 if (fails) process.exitCode = 1;

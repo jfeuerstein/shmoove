@@ -40,6 +40,9 @@ want('islet, air jump', islet(cfg(['airJump'], 1), (p, st, edge) => ({ jump: p.g
 want('islet, glide', islet(cfg(['glide']), (p, st, edge) => ({ jump: p.grounded ? edge : p.state === 'glide' ? st.t - st.re < 0.75 : !(st.apex && !st.re && (st.re = st.t)) && !(st.re && st.t - st.re < 0.05) })), true);   // glide, then let go over the islet
 want('islet, dive', islet(cfg(['dive']), (p, st, edge) => ({ jump: edge || !p.grounded, dive: st.apex })), true);
 want('islet, long jump', islet(cfg(['slide']), (p, st, edge) => ({ crouch: p.grounded && st.t > 0.55, jump: (p.grounded && edge) || !p.grounded })), true);
+// Pip as the game builds him has a long grace at ledge edges: jumping late, well past the lip, must not carry the gap either
+{ const k = D.build(D.fresh(), S); let got = 0; for (let late = 0; late <= 26; late += 2) { let off = -1; if (islet({ m: k.m, t: k.t }, (p, st, edge) => { if (!p.grounded && off < 0) off = st.t; const air = off >= 0 ? Math.round((st.t - off) * 120) : -1; return { jump: air >= late || (st.jumped = st.jumped || air >= late) }; })) got++; }
+  want('islet, Pip jumping late off the lip (any of 14 timings)', got > 0, false); }
 // a tailwind must not be enough: flow, a boon and a relic can stack to about +25% run speed
 { const fast = cfg(); fast.t.runSpeed *= 1.25; fast.t.maxSpeed *= 1.25; want('islet, plain jump at +25% speed', islet(fast, hop), false); }
 const press = (p, st) => p.grounded && st.t > 0.3 && Math.round(st.t * 120) % 30 < 20;
