@@ -12,7 +12,9 @@ Portrait mobile 3D platformer with a gacha collection, installed as a PWA. Stati
 - `js/game.js` is the run loop, camera, input, HUD, and the 3D side of the home screen and the starfall. Things that move or react live here, not in the controller: thermals, rings, wisps, ferries, crumbling stones, flow, the boon draft (`BOONS`), errands. `js/ui.js` is the menus. They meet at `window.Game`.
 - `js/audio.js` is all sound, synthesised (`window.Sfx`). There are no audio files.
 - `assets/` holds the models and fonts; `assets/CREDITS.md` says whose they are. All CC0 or OFL.
-- `tests/` has Node scripts. Run them after touching `sim.js`, `world.js` or `data.js`.
+- `tests/` has Node scripts. Run them after touching `sim.js`, `world.js` or `data.js`: `bot.js` (bridges, gusts, spring beacons, ferries, determinism), `vaults.js` (what each vault asks for), `gacha.js` (rates, pity, payouts measured on real maps, dates, the Path), `files.js` (everything loaded is cached and deployed). `smoke.js` drives the real game in headless Chromium and needs Playwright; run it after touching `game.js` or `ui.js`.
+- `tools/build-assets.mjs` rebuilds `assets/*.glb` from the KayKit packs. Not needed to run the game.
+- `REVIEW.md` is a critical review of the game with its findings and what was done about each.
 - `offline.js` is the service worker that caches the game. Bump its `VERSION` and its file list when a file the game loads is added or renamed.
 - `sw.js` only exists to remove the previous game's service worker. Do not turn it into a cache.
 - `.github/workflows/pages.yml` copies the static files to GitHub Pages on a push to the default branch. A new top-level file or folder the game loads must be added to its `cp` line.
@@ -21,6 +23,11 @@ Portrait mobile 3D platformer with a gacha collection, installed as a PWA. Stati
 
 - Units are metres and seconds. y is up. The player position is the feet.
 - Every bridge must be crossable both ways with the starting kit: run, jump, ledge grab, wall kick. `node tests/bot.js 120` must report `fails 0`. Vaults are the only things allowed to ask for more, and a chimney vault must still be climbable by wall kicks alone. `node tests/vaults.js` checks that pillar and islet vaults stay out of reach of a plain jump and within reach of the moves meant for them.
+- Each vault kind asks for one thing: chimney (wall kicks, plain kit), pillar (height), islet (distance), sealed (a stomp), spire (a climb), cache (keep moving, plain kit). No footing may stand within reach of a pillar or spire vault, and an islet must stay out of a plain jump even at +25% run speed and jumping late off the lip.
+- A beacon's boon may teach one move per run, and only a move some owned climber or relic already knows. What a climber is for (their `...Pay` effect) never comes from a boon.
+- Days only roll forward (`dayStamp` strings compare in date order). Anything paid per day must use `>` on the stamp, never `!==`.
+- The published rates live in `Data.RATES`; the Starfall sheet text and `tests/gacha.js` both read against them.
+- Gusts must stay gentle enough that `tests/bot.js` crosses every bridge in them.
 - Rings, thermals, wisps, ferries, crumbling paths and boons are extras. Nothing on the way from the gate to a beacon and back may need them, and wisps never patrol the gate island.
 - A realm's look is one entry in `THEMES` in `gfx.js` (stone, turf, crystal, sky tint, weather); its size and what it holds is one row of `TIERS` in `world.js`; its name, rank and pay are in `REALMS` in `data.js`. Keep the three in step.
 - A tall step must be a solid block down past the ledge below it, or the player walks under it.

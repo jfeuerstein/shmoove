@@ -13,30 +13,30 @@ On an iPhone, open it in Safari and use Share, then Add to Home Screen. It runs 
 - **Left thumb** runs. Up is away from the camera.
 - **Right thumb, low** jumps. Hold for height. **Right thumb, high** drags the camera; the camera also drifts behind you on its own.
 - **Push into a ledge** to pull yourself up. **Jump into a wall, then jump again** to kick off it.
-- **Beacons** (teal markers) add daylight and multiply what you bring home. **Vaults** (white markers) hold stardust, and each asks for a wall-kick climb or a move your climber may not have.
-- **Stand in the gate** on the first island to go home. If night falls first, you keep half.
+- **Beacons** (teal drops) add daylight and make everything you bring home worth more. **Vaults** (white squares) hold stardust, and each kind asks for something: wall kicks up a chimney, height for a pillar, distance for an islet, a stomp for a sealed one, a climb for a spire.
+- **Stand in the gate** (the gold ring) on the first island to go home. If night falls first, you keep exactly half. Daylight you bring home pays a little extra.
 - Dive and Crouch buttons appear when your climber or a relic has a move that needs them.
 
 Keyboard, for testing on a desktop: WASD to move, Space to jump, Q and E (or the arrow keys) to turn the camera, J or Shift to dive, K or C to crouch, P to pause.
 
 ## On an expedition
 
-- **Boons.** Every beacon you light offers one of three boons for the rest of that expedition: a move you do not have, or a bonus. Even the plain kit can be gliding by the second beacon.
-- **Flow.** Star-glass, wall kicks, rings and burst wisps fill a meter under the clock. Full, it makes you faster and star-glass worth more for as long as you keep moving.
+- **Boons.** Every beacon you light offers one of three boons for the rest of that expedition. One of them may be a move, but only a move someone in your company already knows, and only once a run: a wider roster makes a wider draft.
+- **Flow.** Star-glass, wall kicks, rings and burst wisps fill a meter under the clock. Full, it makes you faster, and star-glass taken while it lasts counts half again at the gate.
 - **Rings** hang over the steeper bridges: pass through for a push and a little daylight. **Thermals** lift you to a slab in the sky. **Springs** throw you.
-- **Wisps** drift along the rims of the later realms. Land on one and it bursts into star-glass and bounces you; walk into one and it takes four seconds of daylight.
+- **Wisps** drift along the rims of the later realms, never where a bridge lands. Land on one and it bursts into star-glass and bounces you; walk into one and it takes four seconds of daylight. In the two highest realms the wind **gusts**: a second of warning, then it leans on anyone in the air.
 - **Crumbling stones** lead off the edge to a cache anyone can reach who keeps moving. **Ferries** cross where there is no bridge.
-- **Errands.** Three optional goals each run (they are on the pause screen), paid when you get home. Each run ends in a grade from D to S.
+- **Errands.** Three optional goals each run, named as you set out and listed on the pause screen, paid when you get home. Each run ends in a grade from D to S.
 - **One memory** is hidden on every map. Finding it adds a page to the journal.
 - Each realm has its own stone, sky and weather: limestone and pollen, sandstone and embers, ice and snow, slate and rain, obsidian and rising sparks.
 
 ## The collection
 
-- **Nine climbers.** Pip starts with the plain kit. The others add glides, dives, air jumps, wall climbing, stomps, triple jumps. Calling a climber you already have earns them a star, and each of their five stars adds something. One climber leads; a second can come along as a companion and lends a small aura.
+- **Nine climbers.** Pip starts with the plain kit. The others add glides, dives, air jumps, wall climbing, stomps, triple jumps, and each has one thing only a leader brings: Pip's beacons pay more, Wren's errands, Bram's vaults, and so on. Calling a climber you already have earns them a star; each of five stars adds something. A second climber comes along as a companion and lends an aura.
 - **Twenty-five relics in four families.** Carry three. Most bend a number; a few teach a move to whoever carries them. Two from one family wake a bonus, three wake a second.
-- **Starfall and the Reliquary.** 100 stardust a call on either. Five-star 2.5%, rising from call 36 and certain by 50, counted separately for each. Starfall's five-stars are all climbers; the Reliquary's are all relics. A four-star or better in every ten. The first star you ever call is a four-star climber.
+- **Starfall and the Reliquary.** 100 stardust a call on either, 900 for ten. Five-star 2.5%, rising from call 36 and certain by 50 (about 4% all told), counted separately for each sky; a four-star or better in every ten (about 16% all told). Exactly half of each sky's five-stars are its featured star. The first star you ever call is a four-star climber, and they take the lead. Nothing is for sale.
 - **The Exchange.** Every call leaves a starmote. 160 of them buy any five-star outright, 50 a four-star, 12 a three-star.
-- **Five realms**, opening at ranks 1, 3, 5, 7 and 10: bigger maps, new hazards, better pay. A **daily expedition** in the highest one open to you has its own rule of the day and pays extra the first time you get home.
+- **Five realms**, opening at ranks 1, 4, 7, 11 and 16: bigger maps, new hazards, less daylight to spare, somewhat better pay. Light every beacon in a realm and its next **ascent** opens, five to a realm: less daylight, more wisps, more pay. A **daily expedition** in the highest realm open to you runs under one rule of the day, from rank 3.
 - **The Path.** Every rank gives something: stardust, star-glass, starmotes, a trail to wear, and at a few ranks a relic or climber of your choosing.
 - **Deeds, a daily gift, a journal.** Deeds pay for things done once and for three things a day. The gift is a seven-day round that waits if you miss a day. The journal keeps your marks, your numbers and the memories you find.
 - Nothing is for sale. Stardust, star-glass and starmotes come only from playing.
@@ -67,10 +67,14 @@ Every bridge can be crossed both ways with the starting kit. Other moves are fas
 ## Checks
 
 ```
-node tests/bot.js 120    # crosses every bridge both ways on 360 maps with the starting kit, and climbs every chimney
-node tests/gacha.js      # both banners' rates and pity, the exchange, kits and families, payouts and grades, the Path, errands, the daily, deeds, the save
-node tests/vaults.js     # the plain kit cannot reach pillar and islet vaults; the moves meant for them can
+node tests/bot.js 120    # every bridge both ways with the starter kit as built, again in a gust where gusts blow; chimneys, spring beacons, ferries, determinism
+node tests/vaults.js     # each vault kind is out of reach of the plain kit (including the known exploits) and within reach of the move it asks for
+node tests/gacha.js      # rates and pity, payouts measured on real maps, dates that only roll forward, the Path, ascents, the save
+node tests/files.js      # every file the page loads exists, is cached for offline play and is copied by the deploy step
+node tests/smoke.js      # the real game in headless Chromium: first visit, a run, context loss, the tally, a call (needs Playwright)
 ```
+
+`REVIEW.md` is a critical review of the game: what was found, and what was done about it.
 
 ## Credits
 
