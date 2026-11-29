@@ -52,7 +52,7 @@ The two reviews that had not finished were completed. The code review found 14 f
 | 23 | Traversal animation set (A1) | **Open** |
 | 24 | Music per realm, weight at beacons, landmarks (A2, A4, A5) | **Open** |
 | 25 | Wider roster and relic pool (D6) | **Open.** The nine models are all the pack has |
-| 26 | Save export, left-handed layout, reduced motion (T3, §6) | **Partly.** Left-handed layout and reduced-motion flash done. No save export; no screen-reader pass |
+| 26 | Save export, left-handed layout, reduced motion (T3, §6) | **Mostly.** A save code can be copied out and pasted in under Settings; left-handed layout and reduced-motion flash done. No screen-reader pass |
 | 27 | Memory hiding places (W4) | Done: six kinds of spot, chosen evenly |
 
 ### Found by the completed code review
@@ -112,7 +112,7 @@ The two reviews that had not finished were completed. The code review found 14 f
 2. **Depth.** The collection is nine climbers and 25 relics; at a generous pace that is five or six hours however the numbers are cut. Ascents give something to climb afterwards, but the real fix is more to collect and more that maps ask of you.
 3. **The world still mostly asks for run, jump and grab.** Dive, slide and triple jump need lines of their own.
 4. **Animation and sound** are as they were.
-5. **Save export.**
+5. **Smaller things left:** relic card art, the reveal's framing, a sticky Lead and Level-up footer, swap-when-full for relics, a key legend on desktop, a screen-reader pass.
 
 ## Verdict
 
