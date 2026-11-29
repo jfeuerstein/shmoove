@@ -79,6 +79,33 @@ The two reviews that had not finished were completed. The code review found 14 f
 | T-c | The bot did not use the starter kit as built | Fixed |
 | T-d | Nothing tested beacon reachability, the far ferry dock, or date rules | Fixed |
 
+### Found by the completed visual review
+
+| # | Finding | Status |
+| --- | --- | --- |
+| V1 | Landscape broke every screen | Fixed: a "turn your phone upright" cover on a short landscape screen, and the run pauses under it. Whether iOS honours the manifest's portrait lock needs a device |
+| V2 | The boon draft appeared under both thumbs and took a tap meant for Jump | Fixed: the cards slide in and ignore taps for the first 0.7 s |
+| V3 | The only reason given for a disabled Embark was 1.6:1 rose text | Fixed: the button itself reads "Opens at rank N", and the realm block sits on a glass plate |
+| V4 | Markers stacked on each other and on the climber; labels unreadable on snow | Fixed: markers keep 46 px apart, a target behind the camera goes to the nearer side edge, labels sit in a dark pill, and the top limit follows the HUD rather than a fixed 150 px |
+| V5 | A double tap on "Start over" erased the save | Fixed: the confirmation is a different button, elsewhere, that does not listen for 1.2 s. There is now also a save code to copy out first |
+| V6 | Every run opened looking through the gate's lintel | Fixed: the camera starts off to one side. Unlit pips have an outline |
+| V7 | Controls vanished on snow | Fixed: darker fill and an outer ring on the stick and buttons |
+| V8 | The gear shrank to 21 px beside large numbers | Fixed: fixed-size gear and chips; currencies shorten (13.2k, 1.2M) |
+| V9 | Ten-call summary: cards too small, tags over stars, duplicates unexplained | Fixed: four across, refunds tagged "Spare" |
+| V10 | The tally's numbers could not be reconciled | Fixed: realm, ascent, and kit-and-boons multipliers are separate rows, followed by a Haul line; errand pay carries its icon |
+| V11 | "Tap to continue" at 1.7:1 | Fixed: full ivory, larger |
+| V12 | "Give up the day" 12 px from "Keep going"; the whole Daily row started a run | Fixed: giving up takes two taps; only Go starts the daily |
+| V13 | The unaffordable "Call ten" was the gold button | Fixed: the gold button is the one you can afford |
+| V14 | Features filed where a new player will not look | Partly: tapping the scene closes a sheet; the memory toast names where the journal is. No sticky Lead and Level-up footer, no swap-when-full for relics |
+| V15 | Keyboard focus could reach the closed sheet and scroll the app away | Fixed: a closed sheet and the HUD outside a run are not focusable. No focus is moved into a sheet on open |
+| V16 | Informational text on panels under AA contrast | Improved: faint text raised from 38% to 56% ivory; locked and claimed rows from about 40% to 60% |
+| V17 | Four unlabelled glyph rows under the clock | Fixed on the pause screen, which now carries a legend. Not labelled in the HUD itself |
+| V18 | Loading logo clipped; a failed load was a dead end | Fixed: smaller logo; a Try again button |
+| V19–V22 | Tally hides the climber; reveal framing; uneven relic card art; flat white beacon flame | Flame toned down. The rest open |
+| V23 | Toast had no backdrop; markers and buttons stayed after nightfall | Fixed |
+| V25 | Maskable icon had no margin | Fixed: redrawn with the art inside the safe zone |
+| V26 | Desktop shows touch circles and no key legend | Open |
+
 ### Open, in order of value
 
 1. **A phone.** Feel, frame rate, sound, safe areas, haptics, audio after an interruption, context restore.

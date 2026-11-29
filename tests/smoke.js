@@ -20,8 +20,10 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
   const left0 = await ev("(function () { var r = __shmoove.run, b = __shmoove.T.beacons[0]; r.started = true; r.p.x = b.x + 1.1; r.p.y = b.y + 0.2; r.p.z = b.z; r.p.vx = r.p.vy = r.p.vz = 0; return r.left; })()");
   await until("__shmoove.run.beacons === 1"); ok(await ev("__shmoove.run.left") > left0 + 15, 'a beacon lit at full daylight still adds its seconds');
   await until("document.querySelector('#app').classList.contains('boon')"); ok(await ev("document.querySelectorAll('.bn-card.move').length") === 0, 'a lone lamplighter is offered no moves: nobody in the company knows one');
-  await p.click('.bn-card'); await until("!__shmoove.run.picking"); ok(await ev("__shmoove.run.boons.length") === 1, 'a boon is taken');
+  await ev("document.querySelector('.bn-card').click()"); ok(await ev("__shmoove.run.picking"), 'a tap in the first moment of a draft is not taken as a choice');
+  await p.waitForTimeout(900); await p.click('.bn-card'); await until("!__shmoove.run.picking"); ok(await ev("__shmoove.run.boons.length") === 1, 'a boon is taken');
   await p.click('#b-pause'); ok(await ev("document.querySelectorAll('#p-errands div').length") === 3, 'pause lists three errands'); await p.click('#b-resume');
+  await p.click('#b-pause'); await p.click('#b-quit'); ok(await ev("!__shmoove.run.over && document.querySelector('#app').classList.contains('paused')"), 'one tap on Give up does not end the run'); await p.click('#b-resume');
   // the drawing context is taken away and given back
   await ev("(function () { var gl = Gfx.renderer.getContext(), x = gl.getExtension('WEBGL_lose_context'); window.__lc = x; x.loseContext(); })()"); await p.waitForTimeout(400);
   ok(await ev("document.querySelector('#app').classList.contains('paused')"), 'losing the context pauses the run'); await ev("window.__lc.restoreContext()"); await p.waitForTimeout(800); await p.click('#b-resume');
@@ -38,6 +40,13 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
   ok(await ev("!(Game.camera.view && Game.camera.view.enabled)"), 'a run starts with the camera unshifted');
   await p.waitForTimeout(300); await ev("Game.offerBoons()"); ok(await ev("document.querySelectorAll('.bn-card.move').length") <= 1, 'at most one move in a draft');
   await ev("__shmoove.endRun(false)"); await until("Game.mode === 'result'"); ok(await ev("document.querySelector('#r-grade').textContent") === 'D', 'nightfall is a D');
+  // a locked realm says so on the button and cannot be embarked on, by any route
+  await p.click('#b-home'); await until("Game.mode === 'home'"); await ev("Game.save.realm = 4; Game.goHome()");
+  ok(await ev("document.querySelector('#b-embark').disabled && /rank/.test(document.querySelector('#b-embark').textContent)"), 'a locked realm names its rank on the button');
+  await ev("Game.startRun()"); await until("Game.mode === 'play'"); ok(await ev("__shmoove.run.realm") === 0, 'and a run can only start in an open realm'); await ev("__shmoove.endRun(false)"); await until("Game.mode === 'result'");
+  ok(await ev("getComputedStyle(document.querySelector('#ctl')).display") === 'none', 'the controls are put away once the day is decided');
+  // sideways on a phone shows one message
+  await p.setViewportSize({ width: 844, height: 390 }); ok(await ev("getComputedStyle(document.querySelector('#turn')).display") === 'grid', 'landscape on a phone asks to be turned upright'); await p.setViewportSize({ width: 390, height: 844 });
   ok(errs.length === 0, 'no page or console errors' + (errs.length ? ': ' + errs.slice(0, 5).join(' | ') : ''));
   console.log('fails', fails); await b.close(); srv.close(); process.exit(fails ? 1 : 0);
 })().catch(e => { console.log('F smoke crashed:', e.message.split('\n')[0]); process.exit(1); });

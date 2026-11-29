@@ -359,7 +359,7 @@
   G.disposeWorld = function (W) { if (!W) return; var keep = {}; for (var k in mats) keep[mats[k].uuid] = 1; W.root.traverse(function (o) { if (o.userData.prop) return; if (o.geometry) o.geometry.dispose(); if (o.material && !keep[o.material.uuid] && o.material.dispose) o.material.dispose(); }); if (W.root.parent) W.root.parent.remove(W.root); };
 
   /* ---------------- glowing things ---------------- */
-  var FLAME_FS = 'precision highp float; uniform float uT,uLit; uniform vec3 uC; varying vec2 vUv;' + NOISE + 'void main(){ vec2 p=vUv; p.x=(p.x-.5)*2.; float n=fbm(vec2(p.x*2.2,p.y*2.6-uT*2.4)); float w=(1.-p.y)*(0.55+0.5*n); float f=smoothstep(w,w-0.35,abs(p.x)+p.y*0.25)*smoothstep(0.,0.12,p.y); f*=smoothstep(1.,0.55,p.y+n*0.25); vec3 c=mix(uC,vec3(1.,.97,.8),smoothstep(0.35,1.,f)*(1.-p.y)); gl_FragColor=vec4(c*f*(0.25+uLit),1.); }';
+  var FLAME_FS = 'precision highp float; uniform float uT,uLit; uniform vec3 uC; varying vec2 vUv;' + NOISE + 'void main(){ vec2 p=vUv; p.x=(p.x-.5)*2.; float n=fbm(vec2(p.x*2.2,p.y*2.6-uT*2.4)); float w=(1.-p.y)*(0.55+0.5*n); float f=smoothstep(w,w-0.35,abs(p.x)+p.y*0.25)*smoothstep(0.,0.12,p.y); f*=smoothstep(1.,0.55,p.y+n*0.25); vec3 c=mix(uC,vec3(1.,.97,.8),smoothstep(0.35,1.,f)*(1.-p.y)); gl_FragColor=vec4(c*f*(0.2+uLit*0.62),1.); }';
   function brazier(root, x, y, z, lit) {
     var b = new Builder(), g = new Builder();
     b.box(x - 0.42, x + 0.42, y, y + 0.22, z - 0.42, z + 0.42, PAL.stone[1], 0.05, true); b.box(x - 0.2, x + 0.2, y + 0.22, y + 0.72, z - 0.2, z + 0.2, PAL.stone[0], 0.05, true); b.box(x - 0.5, x + 0.5, y + 0.72, y + 0.98, z - 0.5, z + 0.5, PAL.stone[2], 0.09);

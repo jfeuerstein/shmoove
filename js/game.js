@@ -17,7 +17,7 @@
   /* ---------------- scene ---------------- */
   var scene, env, camera, parts, blob, heroLight, T = null, W = null, shardFx = null, rig = null, time = 0, dayT = 0.5, paused = false;
   var cam = { yaw: 0, pitch: 0.3, dist: 11, x: 0, y: 2, z: 0, manual: 0, shake: 0 }, focus = new THREE.Vector3(), vA = new THREE.Vector3(), vB = new THREE.Vector3();
-  function setMode(m) { if (m !== Game.mode && m !== 'result') { toastT = 0; $('#toast').classList.remove('on'); } Game.mode = m; app.className = m + (paused ? ' paused' : '') + (run && run.picking && m === 'play' ? ' boon' : '') + (opt('lefty', false) ? ' lefty' : '') + (app.classList.contains('sheet') && m === 'home' ? ' sheet' : ''); if (env && T) env.setAz(m === 'home' || m === 'reveal' ? Math.PI / 2 - (Math.atan2(front()[0], front()[1]) + 1.25) : 0.9); }
+  function setMode(m) { if (m !== Game.mode && m !== 'result') { toastT = 0; $('#toast').classList.remove('on'); } Game.mode = m; app.className = m + (paused ? ' paused' : '') + (run && run.picking && m === 'play' ? ' boon' : '') + (opt('lefty', false) ? ' lefty' : '') + (run && run.over && (m === 'play' || m === 'result') ? ' over' : '') + (app.classList.contains('sheet') && m === 'home' ? ' sheet' : ''); if (env && T) env.setAz(m === 'home' || m === 'reveal' ? Math.PI / 2 - (Math.atan2(front()[0], front()[1]) + 1.25) : 0.9); }
   Game.setMode = setMode;
 
   function setWorld(seed, tier, theme, o) {
@@ -55,7 +55,7 @@
       wisps: 0, rings: 0, flow: 0, flowT: 0, flowOn: false, flowPeak: 0, invuln: 0, guard: kit.R.wispGuard || 0, boons: [], picking: false, memory: false, daily: !!dl, dailyDay: dl ? dl.day : null, ascent: asc.level, mutator: mut, payMul: mut && mut.pay || 1, glassMul: mut && mut.glassMul || 1, baseRun: kit.t.runSpeed, baseMax: kit.t.maxSpeed, trail: D.trailColor ? D.trailColor(save) : null,
       errands: (D.pickErrands ? D.pickErrands(seed, realm.id) : []).map(function (e) { return { id: e.id, k: e.k, n: e.n, name: e.name, done: false }; }) };
     p.stam = S.pipCount(run.cfg);
-    cam.yaw = sp.yaw + Math.PI; cam.pitch = 0.3; cam.dist = 11; cam.manual = 0; focus.set(sp.x, sp.y + 1.3, sp.z);
+    cam.yaw = sp.yaw + Math.PI - 1.05; cam.pitch = 0.3; cam.dist = 11; cam.manual = 1.2; focus.set(sp.x, sp.y + 1.3, sp.z);   // off to one side, so the first frame is sky and islands rather than the gate's lintel
     dayT = 0.03; acc = 0; paused = false; run.flowShards = 0; run.moveBoon = false; run.offerT = 0; run.gustT = 10; run.gustOn = 0; run.gustSign = 1; run.gustWarned = false;
     camera.clearViewOffset(); st.shift = 0; curShift = 0; Game.stage.shift = 0;   // the menus slide the view up to clear a sheet; a run must not inherit that
     syncButtons(); buildHud(); clearInput(); setMode('play'); Sfx.music('run'); Sfx.setDay(0);
@@ -71,7 +71,7 @@
     var res = D.settle(save, { realm: run.realm, shards: run.shards, beacons: run.beacons, beaconsTotal: T.beacons.length, vaults: run.vaults, vaultsTotal: T.vaults.length, extracted: extracted, falls: run.falls, timeLeft: run.left, dustBonus: run.R.dust, vaultBonus: run.R.vault,
       wisps: run.wisps, rings: run.rings, wispPay: run.R.wispPay || 0, flowPeak: run.flowPeak, flowShards: run.flowShards, perks: run.R, errandsDone: run.errands.filter(function (e) { return e.done; }).map(function (e) { return e.id; }), errandsTotal: run.errands.length, memory: run.memory, daily: run.daily, dailyDay: run.dailyDay, ascent: run.ascent, payMul: run.payMul, glassMul: run.glassMul });
     $('#app').classList.remove('boon'); run.picking = false; run.respawnT = 0; run.fade = 0; run.invuln = 0; $('#vig').style.opacity = 0; rig.root.visible = true;
-    Game.persist(); run.res = res; clearInput();
+    Game.persist(); run.res = res; clearInput(); setMode('play');
     if (extracted) { Sfx.extract(); parts.emit(60, run.p.x, run.p.y + 1, run.p.z, { color: 0xffd774, speed: 5, life: 1.2, size: 0.7, g: 1 }); buzz([20, 40, 20]); }
     else { Sfx.nightfall(); buzz([40, 60, 90]); }
     Sfx.music(extracted ? 'home' : 'night');
@@ -89,7 +89,7 @@
     var box = $('#marks'); box.innerHTML = ''; marks = [];
     function mk(cls, o, kind) { var e = document.createElement('div'); e.className = 'mark ' + cls; e.innerHTML = '<b></b><span></span>'; box.appendChild(e); marks.push({ e: e, o: o, kind: kind, t: e.lastChild, last: '' }); }
     T.beacons.forEach(function (o) { mk('', o, 'beacon'); }); T.vaults.forEach(function (o) { mk('vault', o, 'vault'); }); mk('gate', T.gate, 'gate');
-    hudPips(true); $('#h-flow').className = ''; $('#h-flow').firstChild.style.width = '0%'; $('#h-floats').innerHTML = '';
+    hudPips(true); setTimeout(function () { var r = $('#h-pips').getBoundingClientRect(), a = app.getBoundingClientRect(); markTop = Math.max(150, r.bottom - a.top + 30); }, 60); $('#h-flow').className = ''; $('#h-flow').firstChild.style.width = '0%'; $('#h-floats').innerHTML = '';
   }
   function floater(text, cls) { var box = $('#h-floats'); if (box.children.length > 3) box.removeChild(box.firstChild); var e = document.createElement('div'); e.className = 'fl ' + (cls || ''); e.textContent = text; box.appendChild(e); setTimeout(function () { if (e.parentNode) e.parentNode.removeChild(e); }, 1100); }
   function gain(sec) { run.left += sec; if (run.left > run.day) run.day = run.left; floater('+' + (Math.round(sec * 10) / 10) + ' s', 'up'); }
@@ -119,21 +119,25 @@
       $('#h-glassn').textContent = run.shards; hudPips(false); var fe = $('#h-flow'); fe.firstChild.style.width = Math.round(run.flow * 100) + '%'; fe.className = run.flowOn ? 'on' : run.flow > 0.02 ? 'some' : '';
       $('#vig').style.opacity = run.fade > 0 ? Math.min(1, run.fade * 2.5) : run.left < 15 && !run.over ? 0.35 + 0.2 * Math.sin(time * 6) : 0;
     }
-    // edge markers for what is left to do
-    var w = app.clientWidth, h = app.clientHeight, top = 150, bot = h * 0.6;
+    // edge markers for what is left to do: clear of the clock and its pips, out of the bottom third, never on top of
+    // each other. A target behind the camera goes to the nearer side edge, not across the middle of the screen.
+    var w = app.clientWidth, h = app.clientHeight, top = markTop || 150, bot = h * 0.6, placed = [];
     for (var i = 0; i < marks.length; i++) {
       var m = marks[i], o = m.o, show = m.kind === 'gate' ? (run.beacons > 0 || run.left < 45 || run.vaults.length > 0) : m.kind === 'beacon' ? !o.lit : !o.open;
       var dx = o.x - P.x, dy = o.y - P.y, dz = o.z - P.z, dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
       if (m.kind === 'vault' && dist > 45) show = false;
-      if (!show || dist < 7) { if (m.vis) { m.e.style.opacity = 0; m.vis = false; } continue; }
+      if (!show || dist < 7 || run.over) { if (m.vis) { m.e.style.opacity = 0; m.vis = false; } continue; }
       vA.set(o.x, o.y + (m.kind === 'gate' ? 3 : 2.6), o.z).project(camera);
       var behind = vA.z > 1, sx = (vA.x * 0.5 + 0.5) * w, sy = (-vA.y * 0.5 + 0.5) * h;
-      if (behind) { sx = w - sx; sy = bot; }
+      if (behind) { sx = sx < w / 2 ? w - 26 : 26; sy = top + (bot - top) * 0.55; }
       var cx = Math.max(26, Math.min(w - 26, sx)), cy = Math.max(top, Math.min(bot, sy));
+      for (var q = 0, guard = 0; q < placed.length && guard < 40; q++) { if (Math.abs(placed[q][0] - cx) < 46 && Math.abs(placed[q][1] - cy) < 44) { cy = placed[q][1] + 46; if (cy > bot) { cy = top + ((cy - bot) % 46); cx += cx < w / 2 ? 50 : -50; } q = -1; guard++; } }
+      placed.push([cx, cy]);
       m.e.style.transform = 'translate(' + cx.toFixed(0) + 'px,' + cy.toFixed(0) + 'px)'; if (!m.vis) { m.e.style.opacity = 1; m.vis = true; }
       if ((frameN % 12) === 0) { var txt = Math.round(dist) + ' m'; if (txt !== m.last) { m.t.textContent = txt; m.last = txt; } }
     }
   }
+  var markTop = 0;
 
   /* ---------------- input ---------------- */
   var keys = {}, pad = { mx: 0, my: 0, jump: false, dive: false, crouch: false }, ptr = {};
@@ -192,7 +196,8 @@
   }
   function setPaused(v) {
     paused = v; app.classList.toggle('paused', v); clearInput(); lastTs = 0; if (v) Game.clearToast();
-    if (v && run) { var box = $('#p-errands'); box.innerHTML = ''; run.errands.forEach(function (e) { var d = document.createElement('div'); d.className = e.done ? 'done' : ''; d.textContent = e.name; box.appendChild(d); }); if (run.boons.length) { var bl = document.createElement('p'); bl.textContent = 'Boons: ' + run.boons.join(', '); box.appendChild(bl); } }
+    if (v && run) { var box = $('#p-errands'); box.innerHTML = ''; run.errands.forEach(function (e) { var d = document.createElement('div'); d.className = e.done ? 'done' : ''; d.textContent = e.name; box.appendChild(d); }); if (run.boons.length) { var bl = document.createElement('p'); bl.textContent = 'Boons: ' + run.boons.join(', '); box.appendChild(bl); }
+      var lg = document.createElement('p'); lg.className = 'legend'; lg.textContent = 'Under the clock: drops are beacons, squares are vaults, the bar is flow' + (S.pipCount(run.cfg) ? ', diamonds are air jumps' : '') + '. Markers: a drop is a beacon, a square a vault, the ring is the gate.'; box.appendChild(lg); }
   }
   Game.setPaused = setPaused;
 
@@ -364,7 +369,7 @@
       if (c.t > 0.8) { c.gone = true; c.back = 5; var ix = T.solids.indexOf(c.s); if (ix >= 0) T.solids.splice(ix, 1); if (P.ws === c.s && (P.state === 'hang' || P.state === 'wall' || P.state === 'climb' || P.state === 'mantle')) { P.state = 'air'; P.mant = null; P.ws = null; } parts.emit(14, (c.s.x0 + c.s.x1) / 2, c.s.y1, (c.s.z0 + c.s.z1) / 2, { color: 0xfff2d8, speed: 2.4, life: 0.6, size: 0.5, g: 6 }); Sfx.land(9); }
     }
     for (i = 0; i < T.drafts.length; i++) { var dr = T.drafts[i]; if ((frameN & 3) === 0 && Math.abs(dr.x - P.x) < 45 && Math.abs(dr.z - P.z) < 45) { var da = Math.random() * 6.283, rr = Math.random() * dr.r; parts.emit(1, dr.x + Math.cos(da) * rr, dr.y0 + Math.random() * 6, dr.z + Math.sin(da) * rr, { color: 0xcffff4, speed: 0.2, life: 1.4, size: 0.35, g: -5, spread: 0.1 }); } }
-    var m = T.memory; if (m && !m.taken) { var ex = m.x - P.x, ey = m.y - (P.y + 0.9), ez = m.z - P.z; if (ex * ex + ey * ey + ez * ez < 3.4) { m.taken = true; run.memory = true; Sfx.levelUp(); buzz([10, 30, 10]); parts.emit(40, m.x, m.y, m.z, { color: 0xffe9a0, speed: 4, life: 1.1, size: 0.6, g: 1 }); toast('A memory', 'Someone left this here. Read it in your journal when you are home.', 3.2); } }
+    var m = T.memory; if (m && !m.taken) { var ex = m.x - P.x, ey = m.y - (P.y + 0.9), ez = m.z - P.z; if (ex * ex + ey * ey + ez * ez < 3.4) { m.taken = true; run.memory = true; Sfx.levelUp(); buzz([10, 30, 10]); parts.emit(40, m.x, m.y, m.z, { color: 0xffe9a0, speed: 4, life: 1.1, size: 0.6, g: 1 }); toast('A memory', 'Someone left this here. Read it at home, under Deeds, in the Journal.', 3.6); } }
   }
 
   /* ---------------- boons: each beacon you light offers one of three, for this expedition only ---------------- */
@@ -399,10 +404,10 @@
     picks.forEach(function (b) {
       var e = document.createElement('button'); e.type = 'button'; e.className = 'bn-card' + (b.move ? ' move' : '');
       var h = document.createElement('b'), tg = document.createElement('em'), tx = document.createElement('span'); h.textContent = b.name; tg.textContent = b.move ? 'Move' : 'Boon'; tx.textContent = b.text; e.appendChild(h); e.appendChild(tg); e.appendChild(tx);
-      e.addEventListener('click', function () { if (!run || !run.picking) return; Sfx.unlock(); b.apply(run); run.boons.push(b.name); if (b.move) run.moveBoon = true; run.picking = false; app.classList.remove('boon'); run.p.stam = S.pipCount(run.cfg); syncButtons(); hudPips(true); Sfx.levelUp(); buzz(20); clearInput(); lastTs = 0; toast(b.name, 'Yours until you are home.', 2); });
+      e.addEventListener('click', function () { if (!run || !run.picking || performance.now() < run.pickAt) return; Sfx.unlock(); b.apply(run); run.boons.push(b.name); if (b.move) run.moveBoon = true; run.picking = false; app.classList.remove('boon'); run.p.stam = S.pipCount(run.cfg); syncButtons(); hudPips(true); Sfx.levelUp(); buzz(20); clearInput(); lastTs = 0; toast(b.name, 'Yours until you are home.', 2); });
       box.appendChild(e);
     });
-    run.picking = true; app.classList.add('boon'); clearInput();
+    run.picking = true; run.pickAt = performance.now() + 700; app.classList.add('boon'); clearInput();   // the cards arrive where the thumbs already are: they do not listen for the first moment
   }
   Game.offerBoons = offerBoons;
 
@@ -553,12 +558,16 @@
         setHero(save.active); $('#l-bar').style.display = 'none'; $('#l-msg').textContent = 'A ruin in the sky, a sun going down, and a lamplighter with a job to finish.';
         var bb = $('#b-begin'); bb.hidden = false; bb.addEventListener('click', function () { Sfx.unlock(); Sfx.ui(); save.tutorial = 1; Game.persist(); startRun({ first: true }); if (Game.on.ready) Game.on.ready(); });
       } else { goHome(); if (Game.on.ready) Game.on.ready(); }
-    }).catch(function (err) { $('#l-msg').textContent = 'The islands would not load. Check your connection and open the game again.'; if (window.console) console.error(err); });
+    }).catch(function (err) { $('#l-msg').textContent = 'The islands would not load. Check your connection and try again.'; var rb = $('#b-begin'); rb.textContent = 'Try again'; rb.hidden = false; rb.onclick = function () { location.reload(); }; if (window.console) console.error(err); });
   }
   $('#b-pause').addEventListener('click', function () { if (Game.mode === 'play' && run && !run.over) { Sfx.ui(); setPaused(true); } });
   $('#b-resume').addEventListener('click', function () { Sfx.unlock(); Sfx.ui(); setPaused(false); });
   ctl.addEventListener('pointerup', function () { Sfx.unlock(); });
-  $('#b-quit').addEventListener('click', function () { Sfx.uiBack(); setPaused(false); if (run && !run.over) { toast('You turned back', 'Half of what you carried is lost.', 2); endRun(false); } });
+  var quitT = 0, quitArmed = false;
+  $('#b-quit').addEventListener('click', function () {
+    var b = $('#b-quit'); if (!quitArmed) { quitArmed = true; Sfx.deny(); b.textContent = 'Tap again: keep half, go home'; clearTimeout(quitT); quitT = setTimeout(function () { quitArmed = false; b.textContent = 'Give up the day'; }, 3500); return; }
+    clearTimeout(quitT); quitArmed = false; b.textContent = 'Give up the day'; Sfx.uiBack(); setPaused(false); if (run && !run.over) { toast('You turned back', 'Half of what you carried is lost.', 2); endRun(false); } });
+  if (window.matchMedia) { var land = window.matchMedia('(orientation: landscape) and (max-height: 500px)'), onLand = function () { if (land.matches && Game.mode === 'play' && run && !run.over && !paused) setPaused(true); }; if (land.addEventListener) land.addEventListener('change', onLand); else if (land.addListener) land.addListener(onLand); }
   document.addEventListener('visibilitychange', function () { if (document.hidden && Game.mode === 'play' && run && !run.over) setPaused(true); lastTs = 0; });
   window.__shmoove = { get run() { return run; }, get T() { return T; }, cam: cam, pad: pad, endRun: endRun, Game: Game };
   boot();

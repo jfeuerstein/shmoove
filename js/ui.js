@@ -10,6 +10,7 @@
   function btn(cls, html) { var b = el('button', cls, html); b.type = 'button'; return b; }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function fmt(n) { return Math.round(n).toLocaleString('en-US'); }
+  function short(n) { n = Math.round(n); return n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + 'M' : n >= 1e4 ? (n / 1e3).toFixed(n >= 1e5 ? 0 : 1) + 'k' : fmt(n); }   // the top bar has room for five characters, not for a fortune
   function ic(name, cls) { return '<svg class="ic ' + (cls || '') + '"><use href="#i-' + name + '"/></svg>'; }
   function stars(n, of, cls) { var s = '<span class="stars ' + (cls || '') + '">'; for (var i = 0; i < (of || n); i++) s += '<svg class="ic' + (i < n ? '' : ' off') + '"><use href="#i-star"/></svg>'; return s + '</span>'; }
   function tap(e, fn) { e.addEventListener('click', function (ev) { Sfx.unlock && Sfx.unlock(); fn(ev); }); return e; }
@@ -23,7 +24,7 @@
   function refresh() {
     var r = D.rankOf(save.xp), c = D.byId[save.active], realm = D.REALMS[save.realm], locked = r.rank < realm.rank, bud = buddy(), best = save.stats.bg[realm.id], dl = D.daily(save);
     $('#hm-rank').textContent = r.rank; $('#hm-xp').style.width = Math.round(r.into / r.need * 100) + '%'; $('#b-rank').classList.toggle('due', save.picks.length > 0);
-    $('#hm-dust').textContent = fmt(save.dust); $('#hm-glass').textContent = fmt(save.glass);
+    $('#hm-dust').textContent = short(save.dust); $('#hm-glass').textContent = short(save.glass);
     $('#hm-name').textContent = c.name; $('#hm-title').textContent = c.title; $('#hm-buddy').textContent = bud ? 'with ' + bud.name + ' · ' + D.fxText(bud.aura) : '';
     $('#hm-realm').textContent = realm.name; $('#hm-realmline').innerHTML = (locked ? '<span class="lock">Opens at rank ' + realm.rank + '.</span> ' : '') + esc(realm.line);
     $('#hm-dots').innerHTML = D.REALMS.map(function (q) { return '<i class="' + (q.id === save.realm ? 'on' : r.rank < q.rank ? 'shut' : '') + '"></i>'; }).join('');
@@ -31,7 +32,7 @@
     $('#hm-realmmeta').textContent = [realm.mul > 1 ? 'Pays ×' + realm.mul : '', best ? 'Best ' + best : '', haul ? fmt(haul) + ' stardust' : ''].filter(Boolean).join(' · ');
     $('#hm-asc').hidden = locked || asc.open < 1; $('#hm-asctext').textContent = asc.level ? 'Ascent ' + asc.level + ' · −' + Math.round((1 - asc.day) * 100) + '% day · pay ×' + asc.pay.toFixed(2) : 'Ascent 0 · as it was';
     $('#b-ascdn').disabled = asc.level <= 0; $('#b-ascup').disabled = asc.level >= asc.open;
-    $('#b-prev').disabled = save.realm <= 0; $('#b-next').disabled = save.realm >= D.REALMS.length - 1; $('#b-embark').disabled = locked;
+    $('#b-prev').disabled = save.realm <= 0; $('#b-next').disabled = save.realm >= D.REALMS.length - 1; $('#b-embark').disabled = locked; $('#b-embark').textContent = locked ? 'Opens at rank ' + realm.rank : 'Embark';
     $('#hm-dailywhere').textContent = dl.done ? 'Daily · done · best ' + fmt(dl.best) : 'Daily · ' + D.REALMS[dl.realm].name; $('#hm-daily').textContent = dl.mutator.name; $('#hm-dailytext').textContent = dl.mutator.text;
     $('#hm-dailygo').textContent = dl.done ? 'Practice' : 'Go'; $('#b-daily').classList.toggle('done', dl.done);
     $('#b-daily').style.display = r.rank >= 3 ? '' : 'none';      // one thing at a time: the daily and its mutators wait until the basics are known
@@ -54,7 +55,7 @@
   tap($('#b-ascdn'), function () { D.setAscent(save, save.realm, D.ascentOf(save, save.realm).level - 1); Sfx.ui(); Game.persist(); refresh(); });
   tap($('#b-ascup'), function () { D.setAscent(save, save.realm, D.ascentOf(save, save.realm).level + 1); Sfx.ui(); Game.persist(); refresh(); });
   tap($('#b-embark'), function () { Sfx.ui(); closeSheet(true); Game.startRun(); });
-  tap($('#b-daily'), function () { Sfx.ui(); closeSheet(true); Game.startRun({ daily: true }); });
+  tap($('#b-daily'), function (e) { if (!e.target.closest('#hm-dailygo')) { Sfx.ui(); Game.toast($('#hm-daily').textContent, $('#hm-dailytext').textContent + ' Press Go to set out.', 3); return; } Sfx.ui(); closeSheet(true); Game.startRun({ daily: true }); });   // only Go starts it: the row sits right above Embark
   tap($('#b-set'), function () { Sfx.ui(); openSheet('settings'); });
   tap($('#b-rank'), function () { Sfx.ui(); openSheet('missions', null, 'path'); });
   Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (t) { tap(t, function () { Sfx.ui(); openSheet(t.dataset.tab); }); });
@@ -77,6 +78,7 @@
     if (!quiet) Sfx.uiBack(); refresh();
   }
   tap($('#b-close'), function () { closeSheet(); });
+  $('#gl').addEventListener('click', function () { if (sheetOpen && Game.mode === 'home') closeSheet(); });   // tapping the scene above a sheet puts it away
   function render(tab, arg) {
     var list = SUBS[tab], cur = list ? sub[tab] : tab, sg = $('#sh-seg'), chips = CHIPS[cur] || '';
     body.innerHTML = ''; sg.innerHTML = '';
@@ -197,7 +199,7 @@
     var id = sub.summon, rel = id === 'reliquary', f = D.featured(null, id), left = D.HARD_PITY - save.pity[id].pity5;
     body.appendChild(el('div', 'banner' + (rel ? ' relic' : ''), '<img alt="" src="' + (G.thumbs[f.id] || '') + '"><small>' + (rel ? 'Tonight’s relic' : 'Tonight’s bright star') + '</small><h3>' + esc(f.name) + '</h3><p>' + (rel ? esc(D.fxText(f.fx[0])) + '. Five-stars here are all relics, and half are this one tonight.' : esc(f.title) + '. Five-stars here are all climbers, and half are ' + esc(f.name) + ' tonight.') + '</p>'));
     body.appendChild(el('div', 'pity', '<span>A five-star within <b>' + left + '</b> call' + (left === 1 ? '' : 's') + '. A four-star or better in every ten.</span><u><i style="width:' + Math.round(save.pity[id].pity5 / D.HARD_PITY * 100) + '%"></i></u>'));
-    var row = el('div', 'row'), one = btn('btn ghost', 'Call one <small>' + ic('dust', 'dust') + D.COST + '</small>'), ten = btn('btn', 'Call ten <small>' + ic('dust') + D.costOf(10) + '</small>');
+    var can10 = save.dust >= D.costOf(10), row = el('div', 'row'), one = btn(can10 ? 'btn ghost' : 'btn', 'Call one <small>' + ic('dust', can10 ? 'dust' : '') + D.COST + '</small>'), ten = btn(can10 ? 'btn' : 'btn ghost', 'Call ten <small>' + ic('dust', can10 ? '' : 'dust') + D.costOf(10) + '</small>'); if (!can10) ten.style.opacity = 0.6;   // the gold button is the one you can afford
     tap(one, function () { call(1); }); tap(ten, function () { call(10); }); row.appendChild(one); row.appendChild(ten); body.appendChild(row);
     body.appendChild(el('p', 'rates', 'Five-star 2.5%, rising from call 36 and certain by 50: about 4% of calls all told. Four-star 13%, and one in every ten at least: about 16% all told. Of the four-stars, ' + (rel ? 'three in four are relics' : 'six in ten are climbers') + '. Three-star falls are relics, and never one you have finished while another is not. Ten at once costs a tenth less.<br>Each sky keeps its own count, and every call leaves a starmote for the Exchange.<br>Stardust comes only from playing: expeditions, deeds, the Path.'));
   }
@@ -264,8 +266,8 @@
   }
   function summary() {
     skipped = true; if (Game.cineSkip) Game.cineSkip();        // whatever was still falling stops: no flash or fanfare over the summary
-    var grid = $('#rv-grid'); grid.innerHTML = ''; grid.style.gridTemplateColumns = queue.length > 5 ? '' : 'repeat(' + Math.max(3, queue.length) + ',1fr)';
-    queue.forEach(function (res) { grid.appendChild(card(D.byId[res.id], { tag: res.isNew ? 'New' : res.refund ? '' : '+1', tagCls: res.isNew ? '' : 'lv' })); });
+    var grid = $('#rv-grid'); grid.innerHTML = ''; grid.style.gridTemplateColumns = 'repeat(' + (queue.length > 4 ? 4 : Math.max(3, queue.length)) + ',1fr)';
+    queue.forEach(function (res) { grid.appendChild(card(D.byId[res.id], { tag: res.isNew ? 'New' : res.refund ? 'Spare' : '+1', tagCls: res.isNew ? '' : 'lv' })); });
     $('#rv-plate').classList.remove('on'); $('#rv-tap').style.visibility = 'hidden'; $('#rv-skip').style.display = 'none'; $('#rv-sum').classList.add('on'); plateOn = false;
   }
   function finish() { var back = after; queue = null; after = null; $('#rv-sum').classList.remove('on'); Game.cineEnd(); if (back) back(); }
@@ -383,11 +385,28 @@
     SENS.forEach(function (q) { var b = btn(Math.abs(save.opt.sens - q[0]) < 0.01 ? 'on' : '', q[1]); tap(b, function () { save.opt.sens = q[0]; Sfx.ui(); Game.persist(); render('settings'); }); sg.appendChild(b); });
     row.appendChild(sg); body.appendChild(row);
     body.appendChild(el('p', 'note', 'Nothing in Shmoove is for sale. Everything is earned by playing, and your save lives on this device.'));
-    var wipe = btn('btn ghost slim danger wide', 'Start over'), armed = false;
-    tap(wipe, function () {
-      if (!armed) { armed = true; Sfx.deny(); wipe.textContent = 'Tap again to erase everything'; clearTimeout(wipeT); wipeT = setTimeout(function () { armed = false; wipe.textContent = 'Start over'; }, 4000); return; }
-      clearTimeout(wipeT); D.reset(save); relicSel = exSel = pickSel = null; sub.summon = 'starfall'; sub.missions = 'deeds'; Sfx.setMuted(false); Game.persist(); closeSheet(true); Game.goHome(); if (!giftOpen) Game.toast('A clean slate', 'Pip is waiting at the gate.', 3);
+    // the save lives only in this browser: a code to carry it to another phone, or to keep somewhere safe
+    var box = el('div', 'opt move', '<div><b>Move this save</b><p>Copy the code to keep it or take it to another device. Paste one here to load it.</p></div>'), ta = document.createElement('textarea'); ta.className = 'code'; ta.rows = 3; ta.setAttribute('aria-label', 'Save code'); ta.spellcheck = false;
+    try { ta.value = btoa(unescape(encodeURIComponent(JSON.stringify(save)))); } catch (e) { ta.value = ''; }
+    var mine = ta.value, rowM = el('div', 'row'), cp = btn('btn ghost slim', 'Copy code'), ld = btn('btn ghost slim', 'Load pasted code');
+    tap(cp, function () { ta.focus(); ta.select(); var done = false; try { done = document.execCommand('copy'); } catch (e) { done = false; } if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(ta.value).catch(function () { /* the selection is there to copy by hand */ }); Sfx.ui(); Game.toast(done ? 'Copied' : 'Selected', done ? 'Keep it somewhere safe.' : 'Copy it from the box.', 2.4); });
+    tap(ld, function () {
+      var code = ta.value.replace(/\s+/g, ''); if (!code || code === mine) { Sfx.deny(); Game.toast('Paste a code first', 'The box still holds this device\u2019s own.', 2.6); return; }
+      try { var o = JSON.parse(decodeURIComponent(escape(atob(code)))); if (!o || typeof o !== 'object' || !o.climbers || !o.climbers.pip || !o.stats || typeof o.dust !== 'number') throw new Error('not a save'); D.reset(save); for (var k in o) if (o[k] != null) save[k] = o[k]; D.migrate(save); }
+      catch (e) { Sfx.deny(); Game.toast('That code does not open', 'Check it was copied whole.', 3); return; }
+      Sfx.setMuted(!!save.mute); Game.persist(); closeSheet(true); Game.goHome(); Game.toast('Save loaded', 'Welcome back.', 3);
     });
+    box.appendChild(ta); rowM.appendChild(cp); rowM.appendChild(ld); box.appendChild(rowM); body.appendChild(box);
+    // Starting over: the confirmation is a different button in a different place, and it does not listen for the first second
+    var wipe = btn('btn ghost slim danger wide', 'Start over'), sure = el('div', 'opt move'), really = btn('btn ghost slim danger', 'Erase everything'), keep = btn('btn slim', 'Keep my save'), armedAt = 0;
+    sure.style.display = 'none'; sure.innerHTML = '<div><b>Erase this save?</b><p>Every climber, relic, rank and memory goes. There is no undo.</p></div>'; var rw = el('div', 'row'); rw.appendChild(keep); rw.appendChild(really); sure.appendChild(rw);
+    tap(wipe, function () { Sfx.deny(); wipe.style.display = 'none'; sure.style.display = ''; armedAt = performance.now() + 1200; really.style.opacity = 0.4; setTimeout(function () { really.style.opacity = ''; }, 1200); body.scrollTop = body.scrollHeight; });
+    tap(keep, function () { Sfx.uiBack(); sure.style.display = 'none'; wipe.style.display = ''; });
+    tap(really, function () {
+      if (performance.now() < armedAt) return;
+      D.reset(save); save.tutorial = 1; relicSel = exSel = pickSel = null; sub.summon = 'starfall'; sub.missions = 'deeds'; Sfx.setMuted(false); Game.persist(); closeSheet(true); Game.goHome(); if (!giftOpen) Game.toast('A clean slate', 'Pip is waiting at the gate.', 3);
+    });
+    body.appendChild(sure);
     body.appendChild(wipe);
   }
 
@@ -416,13 +435,18 @@
     $('#r-line').textContent = run.extracted ? 'Through the gate with ' + Math.max(0, Math.ceil(left)) + ' s of daylight to spare.' : 'Back by starlight, with half of what you carried.';
     var rows = [['Star-glass', run.shards, ''], ['Beacons lit', run.beacons + ' / ' + nb, run.beacons && nb ? '×' + (1 + 0.45 * Math.min(1, run.beacons / nb)).toFixed(2) : ''], ['Vaults opened', (run.vaults || []).length + ' / ' + nv, '']];
     if (run.wisps || run.rings) rows.push([[run.wisps ? 'Wisps popped' : '', run.rings ? 'Rings threaded' : ''].filter(Boolean).join(' · '), [run.wisps || '', run.rings || ''].filter(Boolean).join(' · '), '']);
-    rows.push([realm.name + (res.ascent ? ' · Ascent ' + res.ascent : '') + (mut ? ' · ' + mut.name : ''), '', '×' + res.mul.toFixed(2)]);
+    // the multipliers one by one, then the haul they make, so the total can be followed
+    var asc = res.ascent ? D.ascentRule(res.ascent).pay : 1, rest = res.mul / (realm.mul * asc);
+    if (realm.mul !== 1) rows.push([realm.name, '', '×' + realm.mul.toFixed(2)]);
+    if (res.ascent) rows.push(['Ascent ' + res.ascent, '', '×' + asc.toFixed(2)]);
+    if (Math.abs(rest - 1) > 0.004) rows.push([mut && mut.pay > 1 && res.dailyFirst ? mut.name + ', kit and boons' : 'Kit and boons', '', '×' + rest.toFixed(2)]);
     if (res.dusk > 0) rows.push(['Daylight brought home', Math.floor(left) + ' s', '+' + Math.round(res.dusk * 100) + '%']);
     if (run.flowShards > 0) rows.push(['Star-glass taken in flow', run.flowShards, 'counts ×1.5']);
     if (!run.extracted) rows.push(['Lost in the dark', '', '×0.50']);
+    rows.push(['Haul', '', fmt(res.haul)]);
     if (res.dailyFirst) rows.push(['First daily home today', '', '+' + fmt(res.dailyDust)]);
     $('#r-tally').innerHTML = rows.map(function (r) { return '<div><span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b><b class="dust">' + esc(r[2]) + '</b></div>'; }).join('');
-    $('#r-errands').innerHTML = errands.map(function (e) { return '<div class="' + (e.done ? 'done' : '') + '"><span>' + esc(e.name) + '</span>' + (e.done && each ? '<b>+' + fmt(each) + '</b>' : '') + '</div>'; }).join('');
+    $('#r-errands').innerHTML = errands.map(function (e) { return '<div class="' + (e.done ? 'done' : '') + '"><span>' + esc(e.name) + '</span>' + (e.done && each ? '<b>' + ic('dust', 'dust') + '+' + fmt(each) + '</b>' : '') + '</div>'; }).join('');
     var notes = '';
     if (res.memory) notes += '<div class="r-mem"><small><span>Memory found</span><span>+' + res.memoryDust + '</span></small><b>' + esc(res.memory.title) + '</b><p>' + esc(res.memory.text.match(/^.*?[.!?](\s|$)/)[0]) + '</p></div>';
     else if (res.memoryDust) notes += '<div class="r-boons">An echo of a memory you already hold · <b>+' + res.memoryDust + '</b></div>';
