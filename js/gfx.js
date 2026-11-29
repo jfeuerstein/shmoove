@@ -267,6 +267,12 @@
       } else if (c === 'dais') {
         B.ashlar(x0, x1, y0, y1, z0, z1, R, PAL.stone, { len: 1.6, bevel: 0.05 }); Gd.box(x0 + 0.5, x1 - 0.5, y1 - 0.01, y1 + 0.012, z0 + 0.5, z1 - 0.5, PAL.gold, 0, true); B.box(x0 + 0.62, x1 - 0.62, y1 - 0.01, y1 + 0.016, z0 + 0.62, z1 - 0.62, PAL.stone[2], 0, true);
       } else if (c === 'prop') { /* drawn by its model */ }
+      else if (c === 'casket') {                              // the lid is its own mesh: it goes when the vault is stomped open
+        B.ashlar(x0, x1, y0, y1 - 0.22, z0, z1, R, PAL.stone, { len: 1.3, course: 0.8 }); Gd.box(x0 - 0.02, x1 + 0.02, y0 + 0.3, y0 + 0.4, z0 - 0.02, z1 + 0.02, PAL.gold, 0.02);
+        var lb = new Builder(), lg = new Builder(), lidG = new THREE.Group(); lb.box(x0 - 0.06, x1 + 0.06, y1 - 0.22, y1, z0 - 0.06, z1 + 0.06, PAL.stone[2], 0.07);
+        lg.box(x0 + 0.35, x1 - 0.35, y1 - 0.01, y1 + 0.016, z0 + 0.35, z1 - 0.35, PAL.gold, 0, true); lg.box((x0 + x1) / 2 - 0.12, (x0 + x1) / 2 + 0.12, y1 - 0.01, y1 + 0.03, z0 + 0.1, z1 - 0.1, PAL.gold, 0, true); lg.box(x0 + 0.1, x1 - 0.1, y1 - 0.01, y1 + 0.03, (z0 + z1) / 2 - 0.12, (z0 + z1) / 2 + 0.12, PAL.gold, 0, true);
+        lidG.add(lb.mesh(mats.stone)); lidG.add(lg.mesh(mats.gold)); root.add(lidG); s.lid = lidG;
+      }
       else if (c === 'crumble') {                             // its own mesh, so it can shake and drop away
         var cb = new Builder(); cb.box(x0, x1, y1 - 0.26, y1, z0, z1, PAL.stone[3], 0.08); cb.box(x0 + 0.22, x1 - 0.22, y0 - 0.2, y1 - 0.26, z0 + 0.22, z1 - 0.22, PAL.stoneDark, 0.1);
         cb.box(x0 + 0.3, x0 + 0.42, y1 - 0.01, y1 + 0.012, z0 + 0.2, z1 - 0.5, PAL.stoneDark, 0, true); cb.box(x0 + 0.42, x1 - 0.5, y1 - 0.01, y1 + 0.012, z0 + 0.9, z0 + 1.0, PAL.stoneDark, 0, true); cb.box(x1 - 0.7, x1 - 0.6, y1 - 0.01, y1 + 0.012, z0 + 0.5, z1 - 0.2, PAL.stoneDark, 0, true);
@@ -339,7 +345,7 @@
 
     // beacons, vaults, the gate
     T.beacons.forEach(function (b) { var f = brazier(root, b.x, b.y, b.z, false); f.beam = beam(root, b.x, b.y + 1, b.z, 0x9fd8ff, 0.16); W.beacons.push(f); W.flames.push(f); });
-    T.vaults.forEach(function (vt) { var cache = vt.kind === 'cache', o = prop(cache ? 'chest' : 'chest_gold', vt.x, vt.y, vt.z, vt.rot, G.K * (cache ? 0.8 : 1.05)), lid = null; if (o) { o.traverse(function (m) { if (m.name === 'chest_gold_lid' || /lid/.test(m.name)) lid = m; }); root.add(o); } var bm = beam(root, vt.x, vt.y + 0.6, vt.z, cache ? 0xfff0d0 : 0xffd870, cache ? 0.07 : 0.12, cache ? 0.45 : 0.6, cache ? 16 : 26); W.vaults.push({ obj: o, lid: lid, beam: bm, open: 0, a0: cache ? 0.07 : 0.12 }); });
+    T.vaults.forEach(function (vt) { var cache = vt.kind === 'cache', o = prop(cache ? 'chest' : 'chest_gold', vt.x, vt.y, vt.z, vt.rot, G.K * (cache ? 0.8 : 1.05)), lid = null; if (o) { o.traverse(function (m) { if (m.name === 'chest_gold_lid' || /lid/.test(m.name)) lid = m; }); root.add(o); } var bm = beam(root, vt.x, vt.y + 0.6, vt.z, cache ? 0xfff0d0 : 0xffd870, cache ? 0.07 : 0.12, cache ? 0.45 : 0.6, cache ? 16 : 26); if (vt.kind === 'sealed' && o) o.visible = false; W.vaults.push({ obj: o, lid: lid, beam: bm, open: 0, a0: cache ? 0.07 : 0.12, seal: vt.s ? vt.s.lid : null }); });
     if (T.gate) W.gate = portal(root, T.gate);
     // rings to fly through, thermals, wisps, the map's one memory
     var torus = new THREE.TorusGeometry(1.25, 0.1, 8, 30);
@@ -390,7 +396,7 @@
     if (W.memory) { var mt = T.memory.taken; W.memory.obj.visible = W.memory.halo.visible = W.memory.beam.visible = !mt; if (!mt) { W.memory.obj.rotation.y = time * 1.2; W.memory.obj.position.y = T.memory.y + Math.sin(time * 1.7) * 0.15; W.memory.halo.quaternion.copy(camera.quaternion); W.memory.beam.material.uniforms.uT.value = time; } }
   };
   G.lightBeacon = function (W, i) { var f = W.beacons[i]; if (!f) return; f.lit = 1; f.mesh.material.uniforms.uLit.value = 1.15; f.mesh.material.uniforms.uC.value.setHex(0xffa53a); f.halo.material.color.setHex(0xffa040); f.halo.material.opacity = 0.3; f.beam.material.uniforms.uC.value.setHex(0xffc860); f.beam.material.uniforms.uA.value = 0.2; };
-  G.openVault = function (W, i) { var v = W.vaults[i]; if (v && !v.open) v.open = 0.001; };
+  G.openVault = function (W, i) { var v = W.vaults[i]; if (v && !v.open) { v.open = 0.001; if (v.seal) { v.seal.visible = false; if (v.obj) v.obj.visible = true; } } };
 
   /* ---------------- star-glass ---------------- */
   G.makeShards = function (root, list) {
@@ -417,7 +423,7 @@
     var pts = new THREE.Points(geo, mat); pts.frustumCulled = false; scene.add(pts); var next = 0, c = new THREE.Color();
     return {
       emit: function (k, x, y, z, o) { o = o || {}; c.setHex(o.color == null ? 0xffffff : o.color).convertSRGBToLinear(); var sp = o.speed == null ? 2 : o.speed;
-        for (var j = 0; j < k; j++) { var p = P[next], a = Math.random() * 6.283, u = o.up == null ? 0.5 : o.up, el = (Math.random() - 0.5 + u) * 1.6; p.life = p.max = (o.life || 0.5) * (0.7 + Math.random() * 0.6); p.vx = Math.cos(a) * Math.cos(el) * sp * (0.5 + Math.random()); p.vz = Math.sin(a) * Math.cos(el) * sp * (0.5 + Math.random()); p.vy = Math.sin(el) * sp + (o.vy || 0); p.g = o.g == null ? 3 : o.g; p.s = (o.size || 0.5) * (0.6 + Math.random() * 0.8); p.r = c.r; p.gg = c.g; p.b = c.b;
+        for (var j = 0; j < k; j++) { var p = P[next], a = Math.random() * 6.283, u = o.up == null ? 0.5 : o.up, el = (Math.random() - 0.5 + u) * 1.6; p.life = p.max = (o.life || 0.5) * (0.7 + Math.random() * 0.6); p.vx = Math.cos(a) * Math.cos(el) * sp * (0.5 + Math.random()) + (o.vx || 0); p.vz = Math.sin(a) * Math.cos(el) * sp * (0.5 + Math.random()) + (o.vz || 0); p.vy = Math.sin(el) * sp + (o.vy || 0); p.g = o.g == null ? 3 : o.g; p.s = (o.size || 0.5) * (0.6 + Math.random() * 0.8); p.r = c.r; p.gg = c.g; p.b = c.b;
           pos[next * 3] = x + (Math.random() - 0.5) * (o.spread || 0.3); pos[next * 3 + 1] = y + (Math.random() - 0.5) * (o.spread || 0.3); pos[next * 3 + 2] = z + (Math.random() - 0.5) * (o.spread || 0.3); next = (next + 1) % n; } },
       update: function (dt, h) { mat.uniforms.uPx.value = h * 1.1;
         for (var j = 0; j < n; j++) { var p = P[j]; if (p.life <= 0) continue; p.life -= dt; if (p.life <= 0) { pos[j * 3 + 1] = -9999; size[j] = 0; continue; } p.vy -= p.g * dt; pos[j * 3] += p.vx * dt; pos[j * 3 + 1] += p.vy * dt; pos[j * 3 + 2] += p.vz * dt; var f = p.life / p.max, a = Math.min(1, f * 2.2) * 0.85; col[j * 3] = p.r * a; col[j * 3 + 1] = p.gg * a; col[j * 3 + 2] = p.b * a; size[j] = p.s * (0.6 + 0.4 * f); }

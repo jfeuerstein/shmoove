@@ -27,7 +27,10 @@
     $('#hm-name').textContent = c.name; $('#hm-title').textContent = c.title; $('#hm-buddy').textContent = bud ? 'with ' + bud.name + ' · ' + D.fxText(bud.aura) : '';
     $('#hm-realm').textContent = realm.name; $('#hm-realmline').innerHTML = (locked ? '<span class="lock">Opens at rank ' + realm.rank + '.</span> ' : '') + esc(realm.line);
     $('#hm-dots').innerHTML = D.REALMS.map(function (q) { return '<i class="' + (q.id === save.realm ? 'on' : r.rank < q.rank ? 'shut' : '') + '"></i>'; }).join('');
-    $('#hm-realmmeta').textContent = [realm.mul > 1 ? 'Pays ×' + realm.mul : '', best ? 'Best ' + best : ''].filter(Boolean).join(' · ');
+    var haul = save.stats.haul && save.stats.haul[realm.id], asc = D.ascentOf(save, realm.id);
+    $('#hm-realmmeta').textContent = [realm.mul > 1 ? 'Pays ×' + realm.mul : '', best ? 'Best ' + best : '', haul ? fmt(haul) + ' stardust' : ''].filter(Boolean).join(' · ');
+    $('#hm-asc').hidden = locked || asc.open < 1; $('#hm-asctext').textContent = asc.level ? 'Ascent ' + asc.level + ' · −' + Math.round((1 - asc.day) * 100) + '% day · pay ×' + asc.pay.toFixed(2) : 'Ascent 0 · as it was';
+    $('#b-ascdn').disabled = asc.level <= 0; $('#b-ascup').disabled = asc.level >= asc.open;
     $('#b-prev').disabled = save.realm <= 0; $('#b-next').disabled = save.realm >= D.REALMS.length - 1; $('#b-embark').disabled = locked;
     $('#hm-dailywhere').textContent = dl.done ? 'Daily · done · best ' + fmt(dl.best) : 'Daily · ' + D.REALMS[dl.realm].name; $('#hm-daily').textContent = dl.mutator.name; $('#hm-dailytext').textContent = dl.mutator.text;
     $('#hm-dailygo').textContent = dl.done ? 'Practice' : 'Go'; $('#b-daily').classList.toggle('done', dl.done);
@@ -38,8 +41,8 @@
   }
   function nudge() { if (save.pulls === 0 && save.dust >= D.COST) setTimeout(function () { if (Game.mode === 'home' && !sheetOpen && !giftOpen && save.pulls === 0) { var owed = Math.floor(save.dust / D.COST); Game.toast(owed > 1 ? 'The sky owes you ' + owed + ' stars' : 'The sky owes you a star', 'Open Starfall and call ' + (owed > 1 ? 'them' : 'it') + ' down. The first is always a new climber.', 4.5); } }, 900); }
   // the daily row took the ground the climber stood on: aim the camera lower so they stand clear of it, lower still on a short screen
-  function homeLook() { return Math.max(-0.2, Math.min(0.85, 0.85 - (844 - $('#app').clientHeight) * 0.0056)); }
-  Game.on.home = function () { if (!sheetOpen) Game.stage.lookY = homeLook(); refresh(); if (!sheetOpen && !giftCheck()) nudge(); };
+  function homeLook() { var rows = ($('#hm-asc').hidden ? 0 : 0.3) + ($('#b-daily').style.display === 'none' ? -0.45 : 0); return Math.max(-0.3, Math.min(1.3, 0.85 - rows - (844 - $('#app').clientHeight) * 0.0056)); }   // each row of home UI takes ground the climber stood on: aim lower to lift them clear
+  Game.on.home = function () { refresh(); if (!sheetOpen) Game.stage.lookY = homeLook(); if (!sheetOpen && !giftCheck()) nudge(); };
   Game.on.ready = function () {
     var owed = D.pathSync(save); if (owed.length) Game.persist();    // a save from before the Path is paid for the ranks it already holds
     refresh(); if (owed.length) { owedMsg = owed.length + (owed.length > 1 ? ' rank rewards are yours.' : ' rank reward is yours.'); if (!giftOpen) owedToast(); }
@@ -48,6 +51,8 @@
   function owedToast() { Game.toast('The Path remembers', owedMsg, 3.4); owedMsg = null; }
   tap($('#b-prev'), function () { if (save.realm > 0) { save.realm--; Sfx.ui(); Game.persist(); refresh(); } });
   tap($('#b-next'), function () { if (save.realm < D.REALMS.length - 1) { save.realm++; Sfx.ui(); Game.persist(); refresh(); } });
+  tap($('#b-ascdn'), function () { D.setAscent(save, save.realm, D.ascentOf(save, save.realm).level - 1); Sfx.ui(); Game.persist(); refresh(); });
+  tap($('#b-ascup'), function () { D.setAscent(save, save.realm, D.ascentOf(save, save.realm).level + 1); Sfx.ui(); Game.persist(); refresh(); });
   tap($('#b-embark'), function () { Sfx.ui(); closeSheet(true); Game.startRun(); });
   tap($('#b-daily'), function () { Sfx.ui(); closeSheet(true); Game.startRun({ daily: true }); });
   tap($('#b-set'), function () { Sfx.ui(); openSheet('settings'); });
@@ -411,7 +416,7 @@
     $('#r-line').textContent = run.extracted ? 'Through the gate with ' + Math.max(0, Math.ceil(left)) + ' s of daylight to spare.' : 'Back by starlight, with half of what you carried.';
     var rows = [['Star-glass', run.shards, ''], ['Beacons lit', run.beacons + ' / ' + nb, run.beacons && nb ? '×' + (1 + 0.45 * Math.min(1, run.beacons / nb)).toFixed(2) : ''], ['Vaults opened', (run.vaults || []).length + ' / ' + nv, '']];
     if (run.wisps || run.rings) rows.push([[run.wisps ? 'Wisps popped' : '', run.rings ? 'Rings threaded' : ''].filter(Boolean).join(' · '), [run.wisps || '', run.rings || ''].filter(Boolean).join(' · '), '']);
-    rows.push([realm.name + (mut ? ' · ' + mut.name : ''), '', '×' + res.mul.toFixed(2)]);
+    rows.push([realm.name + (res.ascent ? ' · Ascent ' + res.ascent : '') + (mut ? ' · ' + mut.name : ''), '', '×' + res.mul.toFixed(2)]);
     if (res.dusk > 0) rows.push(['Daylight brought home', Math.floor(left) + ' s', '+' + Math.round(res.dusk * 100) + '%']);
     if (run.flowShards > 0) rows.push(['Star-glass taken in flow', run.flowShards, 'counts ×1.5']);
     if (!run.extracted) rows.push(['Lost in the dark', '', '×0.50']);
@@ -431,6 +436,7 @@
       if (got.some(function (p) { return p.pick; })) txt += '<br>Make your choice on the Path.';
       setTimeout(function () { Sfx.rankUp(); }, 700);
     } else { var r = D.rankOf(save.xp); txt = r.rank >= D.MAX_RANK ? 'Rank ' + r.rank : 'Rank ' + r.rank + ' · ' + fmt(r.need - r.into) + ' stardust to the next'; }
+    if (res.ascentOpened) txt += '<br><b>Ascent ' + res.ascentOpened + '</b> of ' + esc(realm.name) + ' is open: less daylight, more to bring home';
     rk.innerHTML = txt;
   };
   tap($('#b-home'), function () { Sfx.uiBack(); Game.goHome(); });

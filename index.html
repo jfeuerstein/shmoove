@@ -173,6 +173,9 @@ h1,h2,h3{font-family:var(--display);font-weight:700;margin:0;letter-spacing:.04e
 .hero .with{display:inline-block;margin-top:9px;padding:5px 11px 4px;border-radius:13px;background:rgba(18,22,58,.5);font:500 .9rem/1.2 var(--body);letter-spacing:.02em;text-transform:none;color:var(--ivory);text-shadow:none}
 .hero .with:empty{display:none}
 .realm .meta{display:flex;justify-content:center;align-items:center;gap:10px;margin-top:6px;min-height:14px;font:700 .8rem/1 var(--body);letter-spacing:.04em;color:var(--gold)}
+.asc{display:flex;justify-content:center;align-items:center;gap:6px;margin-top:4px;font:700 .8rem/1.2 var(--body);color:var(--ivory)} .asc[hidden]{display:none}
+.asc button{width:44px;height:36px;font:700 1.2rem/1 var(--display);color:var(--gold);border-radius:10px;background:rgba(28,33,82,.82);box-shadow:inset 0 0 0 1px var(--line)} .asc button[disabled]{opacity:.25}
+.asc span{min-width:11.5em;text-align:center}
 .dots{display:flex;gap:6px}
 .dots i{width:6px;height:6px;border-radius:50%;background:var(--ivory);opacity:.3}
 .dots i.shut{background:none;box-shadow:inset 0 0 0 1px var(--ivory)}
@@ -467,7 +470,7 @@ h1,h2,h3{font-family:var(--display);font-weight:700;margin:0;letter-spacing:.04e
     <div>
       <div class="realm">
         <button type="button" id="b-prev" aria-label="Previous realm">&lsaquo;</button>
-        <div><h3 id="hm-realm">Dawn Shoals</h3><p id="hm-realmline"></p><div class="meta"><span class="dots" id="hm-dots"></span><span id="hm-realmmeta"></span></div></div>
+        <div><h3 id="hm-realm">Dawn Shoals</h3><p id="hm-realmline"></p><div class="meta"><span class="dots" id="hm-dots"></span><span id="hm-realmmeta"></span></div><div class="asc" id="hm-asc" hidden><button type="button" id="b-ascdn" aria-label="Lower ascent">&minus;</button><span id="hm-asctext"></span><button type="button" id="b-ascup" aria-label="Higher ascent">+</button></div></div>
         <button type="button" id="b-next" aria-label="Next realm">&rsaquo;</button>
       </div>
       <button type="button" class="daily" id="b-daily"><svg><use href="#i-sun"/></svg><span><small id="hm-dailywhere">Daily expedition</small><b id="hm-daily"></b><span id="hm-dailytext"></span></span><em id="hm-dailygo">Go</em></button>

@@ -9,8 +9,8 @@
     { cols: 3, rows: 3, drop: 1, beacons: 3, vaults: 2, rise: [1.2, 3.0], gap: 2.4, rings: 1, drafts: 1, wisps: 0, caches: 1, ferries: 0, chains: 0 },
     { cols: 4, rows: 3, drop: 2, beacons: 4, vaults: 3, rise: [1.6, 4.0], gap: 2.6, rings: 3, drafts: 3, wisps: 2, caches: 1, ferries: 0, chains: 0 },
     { cols: 4, rows: 3, drop: 1, beacons: 4, vaults: 3, rise: [1.8, 4.4], gap: 2.7, rings: 2, drafts: 1, wisps: 5, caches: 3, ferries: 1, chains: 0 },
-    { cols: 4, rows: 4, drop: 3, beacons: 5, vaults: 4, rise: [2.0, 5.2], gap: 2.8, rings: 3, drafts: 2, wisps: 8, caches: 2, ferries: 2, chains: 1 },
-    { cols: 4, rows: 4, drop: 1, beacons: 6, vaults: 5, rise: [2.0, 5.4], gap: 2.8, rings: 4, drafts: 3, wisps: 10, caches: 3, ferries: 2, chains: 2 }
+    { cols: 4, rows: 4, drop: 3, beacons: 5, vaults: 4, rise: [2.0, 5.2], gap: 2.8, rings: 3, drafts: 2, wisps: 8, caches: 2, ferries: 2, chains: 1, gust: 3 },
+    { cols: 4, rows: 4, drop: 1, beacons: 6, vaults: 5, rise: [2.0, 5.4], gap: 2.8, rings: 4, drafts: 3, wisps: 10, caches: 3, ferries: 2, chains: 2, gust: 3 }
   ];
   var DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]];              // side 0 +x, 1 +z, 2 -x, 3 -z
 
@@ -155,7 +155,8 @@
     }
     function freeSide(a) { var out = []; for (var d = 0; d < 4; d++) if (a.mouth[d] == null && !a.nb[d]) out.push(d); return out; }
 
-    var vaultKinds = ['chimney', 'pillar', 'islet', 'chimney', 'islet', 'pillar'], vk = Math.floor(R() * 3), memSpots = [];
+    // each kind of vault asks for something different: wall kicks, height, distance, a stomp, a climb
+    var vaultKinds = ['chimney', 'pillar', 'islet'].concat(P.vaults >= 3 ? ['sealed'] : [], P.vaults >= 4 ? ['spire'] : [], ['chimney', 'islet', 'pillar']), vk = Math.floor(R() * 3), memSpots = [];
     T.isles.forEach(function (a) {
       var rot = Math.floor(R() * 4), F = frame(a, rot), top, p, q, k, sp0;
       a.reserved = [false, false, false, false];
@@ -190,7 +191,15 @@
       } else if (a.kind === 'vault') {
         var kind = vaultKinds[vk++ % vaultKinds.length], fs = freeSide(a);
         if (kind === 'islet' && !fs.length) kind = 'pillar';
-        if (kind === 'chimney') {                             // wall kicks between a tower and a fin
+        if (kind === 'sealed') {                              // a casket whose lid only gives under a stomp
+          var cs = F.box(-1.3, 1.3, -1.3, 1.3, 0, 1.0, 'casket', { sealed: true });
+          for (k = 0; k < 4; k++) F.shard((k & 1 ? 1 : -1) * 2.4, 1.2, (k & 2 ? 1 : -1) * 2.4);
+          p = F.pt(0, 0); T.vaults.push({ x: p[0], y: a.h + 1.0, z: p[1], kind: kind, open: false, isle: a.i, rot: rot, s: cs });
+        } else if (kind === 'spire') {                        // a smooth tower with nothing to kick off: climb it, or come down on it from above
+          F.box(-1.5, 1.5, -1.5, 1.5, 0, 9.4, 'tower'); F.decor('banner', 0, 8.6, 1.23, 0);
+          for (k = 0; k < 3; k++) F.shard(0, 3 + k * 2.4, 2.1);
+          p = F.pt(0, 0); T.vaults.push({ x: p[0], y: a.h + 9.4, z: p[1], kind: kind, open: false, isle: a.i, rot: rot });
+        } else if (kind === 'chimney') {                      // wall kicks between a tower and a fin
           var Hc = r(6.6, 8.2);
           F.box(-3.4, 0, -1.7, 1.7, 0, Hc, 'tower'); F.box(3.0, 3.8, -1.7, 1.7, 0, Hc + 0.5, 'fin');
           for (k = 1; k <= 3; k++) F.shard(1.5, Hc * k / 3.4, 0);
@@ -320,6 +329,9 @@
     var kinds = []; memSpots.forEach(function (m) { if (kinds.indexOf(m.at || 'beacon') < 0) kinds.push(m.at || 'beacon'); });
     var mk = kinds[Math.floor(R() * kinds.length)], of = memSpots.filter(function (m) { return (m.at || 'beacon') === mk; });
     T.memory = of.length ? of[Math.floor(R() * of.length)] : null; if (T.memory) T.memory.taken = false;
+
+    // the high realms have weather: now and then a gust leans on anyone in the air. Gentle enough that every bridge still crosses in it.
+    T.gust = P.gust || 0; var ga = Math.floor(R() * 4) * Math.PI / 2 + r(-0.5, 0.5); T.gustX = Math.cos(ga); T.gustZ = Math.sin(ga);
 
     var minH = 1e9, maxH = -1e9; T.isles.forEach(function (a) { minH = Math.min(minH, a.h); maxH = Math.max(maxH, a.h); });
     T.minH = minH; T.maxH = maxH; T.seaY = minH - 16; T.killY = minH - 13; T.hub = hubIsle.i;

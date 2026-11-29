@@ -181,9 +181,9 @@
     return { v: 2, dust: 300, glass: 0, motes: 0, xp: 0, climbers: { pip: { stars: 0, lv: 1 } }, relics: {}, active: 'pip', buddy: null, slots: [null, null, null],
       pity: { starfall: { pity5: 0, pity4: 0 }, reliquary: { pity5: 0, pity4: 0 } }, pulls: 0, realm: 0, tutorial: 0, mute: false,
       opt: { haptics: true, sens: 1, invertY: false, lefty: false },
-      path: 1, picks: [], trails: {}, trail: null, lore: 0, gift: { day: '', n: 0 }, dx: { day: '', done: false, best: 0 },
+      path: 1, picks: [], trails: {}, trail: null, lore: 0, ascent: {}, gift: { day: '', n: 0 }, dx: { day: '', done: false, best: 0 },
       stats: { runs: 0, extracts: 0, beacons: 0, vaults: 0, glass: 0, falls: 0, vk: {}, perfect: {}, best: 0, clean: 0, early: 0,
-        wisps: 0, rings: 0, memories: 0, flows: 0, errands: 0, dailies: 0, trades: 0, buddy: 0, grades: {}, bg: {}, sets: {} },
+        wisps: 0, rings: 0, memories: 0, flows: 0, errands: 0, dailies: 0, trades: 0, buddy: 0, grades: {}, bg: {}, sets: {}, asc: {}, haul: {} },
       claimed: {}, daily: { day: '', prog: {}, claimed: {} }, seen: {} };
   }
   function oldRank(xp) { var r = 1, need = 250; while (xp >= need && r < 30) { xp -= need; r++; need = 250 + (r - 1) * 120; } return { rank: r, into: xp, need: need }; }
@@ -429,6 +429,14 @@
     return { day: st, seed: hash(dayNumber(date) + 40507), realm: top, mutator: mutatorOf(date, top), done: !!dx.done, best: dx.best || 0 };
   }
 
+  /* ---------------- ascents ----------------
+     Light every beacon in a realm and its next ascent opens: less daylight, more wisps, better pay. Five to a realm.
+     This is what there is to climb once the realms are all open. */
+  var MAX_ASCENT = 5;
+  function ascentRule(a) { return { level: a, day: 1 - 0.07 * a, wisps: 1 + 0.25 * a, pay: 1 + 0.15 * a }; }
+  function ascentOf(save, realmId) { var open = Math.min(MAX_ASCENT, (save.stats.asc && save.stats.asc[realmId]) || 0), pick = Math.max(0, Math.min(open, (save.ascent && save.ascent[realmId]) || 0)), r = ascentRule(pick); r.open = open; return r; }
+  function setAscent(save, realmId, a) { save.ascent = save.ascent || {}; var open = ascentOf(save, realmId).open; save.ascent[realmId] = Math.max(0, Math.min(open, a | 0)); return save.ascent[realmId]; }
+
   /* ---------------- a finished run ---------------- */
   var GRADES = 'SABCD';
   function gradeOf(run) {
@@ -452,7 +460,7 @@
     }
     // a daily's mutator pays once: on the first time home. After that it is practice.
     var pm = run.daily && !dailyFirst ? 1 : (run.payMul || 1), gm = run.daily && !dailyFirst ? 1 : (run.glassMul || 1);
-    var mul = realm.mul * (1 + Math.min(DUST_CAP, run.dustBonus || 0)) * pm;
+    var asc = Math.max(0, Math.min(MAX_ASCENT, run.ascent | 0)), mul = realm.mul * (1 + Math.min(DUST_CAP, run.dustBonus || 0)) * pm * ascentRule(asc).pay;
     vaults.forEach(function (k) { vd += k === 'cache' ? 15 : 40; });
     var eff = run.shards + (run.flowShards || 0) * (0.5 + (P.flowPay || 0));   // star-glass taken in flow counts half again
     var base = eff * 0.4 * (1 + (P.glassPay || 0)) + run.beacons * 25 * (1 + (P.beaconPay || 0)) + vd * (1 + (run.vaultBonus || 0)) + wisps * 3 * (1 + (run.wispPay || 0)) + rings * 2 * (1 + (P.ringPay || 0));
@@ -472,11 +480,13 @@
     if (!st.bg[run.realm] || GRADES.indexOf(g.grade) < GRADES.indexOf(st.bg[run.realm])) st.bg[run.realm] = g.grade;
     if (run.extracted) { st.extracts++; if (run.beacons >= run.beaconsTotal) st.perfect[run.realm] = (st.perfect[run.realm] || 0) + 1; if (!run.falls) st.clean++; if (run.timeLeft >= 45) st.early++; }
     if (dust > st.best) st.best = dust;
+    st.haul = st.haul || {}; if (dust > (st.haul[run.realm] || 0)) st.haul[run.realm] = dust;   // a best to beat in each realm
+    var ascUp = false; st.asc = st.asc || {}; if (run.extracted && !run.daily && run.beaconsTotal && run.beacons >= run.beaconsTotal && asc >= (st.asc[run.realm] || 0) && asc < MAX_ASCENT) { st.asc[run.realm] = asc + 1; ascUp = true; }
     bump(save, 'beacons', run.beacons, date); bump(save, 'glass', run.shards, date); bump(save, 'vaults', vaults.length, date); bump(save, 'wisps', wisps, date); bump(save, 'rings', rings, date);
     bump(save, 'errands', done.length, date); if (run.extracted) bump(save, 'extracts', 1, date); if (run.flowPeak >= 1) bump(save, 'flows', 1, date);
     var after = rankOf(save.xp).rank, rewards = pathSync(save);
     return { dust: dust, glass: glass, bonus: bonus, mul: mul, haul: haul, dusk: dusk, lit: lit, rankFrom: before, rankTo: after, unlocked: REALMS.filter(function (q) { return q.rank > before && q.rank <= after; }),
-      grade: g.grade, score: g.score, errandDust: errandDust, memory: memory, memoryDust: memoryDust, dailyFirst: dailyFirst, dailyDust: dailyDust, rankRewards: rewards };
+      grade: g.grade, score: g.score, ascent: asc, ascentOpened: ascUp ? asc + 1 : 0, errandDust: errandDust, memory: memory, memoryDust: memoryDust, dailyFirst: dailyFirst, dailyDust: dailyDust, rankRewards: rewards };
   }
 
   /* ---------------- deeds ---------------- every deed pays stardust; a few add motes */
@@ -568,7 +578,7 @@
 
   var api = { CLIMBERS: CLIMBERS, RELICS: RELICS, SETS: SETS, REALMS: REALMS, BANNERS: BANNERS, LORE: LORE, TRAILS: TRAILS, MUTATORS: MUTATORS, GIFTS: GIFTS, GROUPS: GROUPS, MOTE_COST: MOTE_COST, byId: byId, setById: setById,
     MOVE_TEXT: MOVE_TEXT, fxText: fxText, COST: COST, MAX_STARS: MAX_STARS, MAX_RELIC: MAX_RELIC, MAX_LEVEL: MAX_LEVEL, MAX_RANK: MAX_RANK, SLOTS: SLOTS, HARD_PITY: HARD_PITY,
-    costOf: costOf, DUST_CAP: DUST_CAP, RATES: RATES, fresh: fresh, load: load, persist: persist, reset: reset, migrate: migrate, rankOf: rankOf, rankNeed: rankNeed, effectsOf: effectsOf, setsOf: setsOf, build: build,
+    costOf: costOf, DUST_CAP: DUST_CAP, RATES: RATES, MAX_ASCENT: MAX_ASCENT, ascentOf: ascentOf, setAscent: setAscent, ascentRule: ascentRule, fresh: fresh, load: load, persist: persist, reset: reset, migrate: migrate, rankOf: rankOf, rankNeed: rankNeed, effectsOf: effectsOf, setsOf: setsOf, build: build,
     featured: featured, rate5: rate5, pull: pull, grant: grant, maxed: maxed, moteCost: moteCost, exchange: exchange,
     levelCost: levelCost, levelUp: levelUp, setLead: setLead, setBuddy: setBuddy,
     pathAt: pathAt, pathSync: pathSync, choices: choices, choose: choose, trailColor: trailColor, setTrail: setTrail, gift: gift, claimGift: claimGift,

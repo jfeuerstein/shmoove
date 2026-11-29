@@ -3,7 +3,7 @@
 const S = require('../js/sim.js'), Wd = require('../js/world.js'), D = require('../js/data.js');
 // the starting kit as the game builds it: Pip, no stars, nothing carried
 function cfg0() { const k = D.build(D.fresh(), S); return { m: k.m, t: k.t }; }
-function cross(T, way, trace) {
+function cross(T, way, trace, wind) {
   const s0 = way[0], s1 = way[1];
   const cl = (v, a, b) => Math.min(Math.max(v, a), b);
   const sx = cl((s1.x0 + s1.x1) / 2, s0.x0 + 1.5, s0.x1 - 1.5), sz = cl((s1.z0 + s1.z1) / 2, s0.z0 + 1.5, s0.z1 - 1.5);
@@ -29,7 +29,7 @@ function cross(T, way, trace) {
     } else if (p.state === 'hang') { jump = Math.round(t * 120) % 20 < 3; dx = -p.wnx; dz = -p.wnz; } else { jump = !(p.air && p.air.kind === 'fall' && s.y1 < p.air.y - 1.4) && !(d < 0.25 && p.y > s.y1 + 0.3); rel = 3; }   // over the target already: let go, come down
     if (t < 0.15) jump = false;
     if (trace && Math.round(t * 120) % 6 === 0) console.log(t.toFixed(2), 'k', k, p.state, p.x.toFixed(2), p.y.toFixed(2), p.z.toFixed(2), 'tgt', cx.toFixed(2), s.y1.toFixed(2), cz.toFixed(2));
-    S.step(p, T, cfg, { mx: dx, mz: dz, jump, dive: false, crouch: false, grab: false }, dt); p.ev.length = 0; t += dt;
+    S.step(p, T, cfg, { mx: dx, mz: dz, jump, dive: false, crouch: false, grab: false }, dt); if (wind && !p.grounded && p.state !== 'hang' && p.state !== 'mantle') { p.vx += wind[0] * dt; p.vz += wind[1] * dt; } p.ev.length = 0; t += dt;
     if (p.y < Math.min(way[k].y1, way[k - 1].y1) - 6) return { ok: false, why: 'fell', k, t };
     if (t - lastKt > 14) return { ok: false, why: 'stuck', k, t, state: p.state };
   }
@@ -61,6 +61,8 @@ for (let seed = 1; seed <= N; seed++) for (let tier = 0; tier < Wd.TIERS.length;
   st.maps++; st.isles += T.isles.length; st.shards += T.shards.length; st.solids += T.solids.length; T.vaults.forEach(v => st.vaults[v.kind] = (st.vaults[v.kind] || 0) + 1);
   if (!T.gate || !T.spawn || T.beacons.length < 1) { fails++; console.log('F', sd, tier, 'no gate/beacon'); }
   T.bridges.forEach((b, bi) => { for (let dir = 0; dir < 2; dir++) { nb++; const r = cross(T, dir ? b.way.slice().reverse() : b.way); if (!r.ok) { fails++; if (fails < 25) console.log('F', sd, tier, 'bridge', bi, dir ? 'down' : 'up', r.why, 'k', r.k, 'len', b.len.toFixed(1), 'dh', b.dh.toFixed(1), 'high', b.nHigh, 'pads', b.pads.length, b.style); } } });
+  // where gusts blow, every bridge is crossed again with the wind leaning on the climber the whole way, from each side
+  if (T.gust) T.bridges.forEach((b, bi) => { for (let k = 0; k < 4; k++) { nb++; const sg = k & 2 ? -1 : 1, r = cross(T, k & 1 ? b.way.slice().reverse() : b.way, false, [T.gustX * T.gust * 1.15 * sg, T.gustZ * T.gust * 1.15 * sg]); if (!r.ok) { fails++; if (fails < 25) console.log('F', sd, tier, 'bridge', bi, 'in a gust', r.why); } } });
   T.chimneys.forEach(c => { nc++; if (!chimney(T, c)) { fails++; console.log('F', sd, tier, 'chimney', (c.top - c.y).toFixed(1)); } });
   // the extras are laid out so they can be used: stones to a cache are hoppable, ferries dock, rings and the memory hang in open air
   const inSolid = (o, y) => T.solids.some(s => s.c !== 'mover' && o.x > s.x0 && o.x < s.x1 && o.z > s.z0 && o.z < s.z1 && y > s.y0 && y < s.y1);

@@ -47,19 +47,20 @@
   var run = null, acc = 0;
   function startRun(o) {
     o = o || {}; var dl = o.daily && D.daily ? D.daily(save) : null, mut = dl ? dl.mutator : null, realm = D.REALMS[o.first ? 0 : dl ? dl.realm : Math.min(save.realm, D.topRealm ? D.topRealm(save) : 0, D.REALMS.length - 1)], seed = o.first ? FIRST_SEED : dl ? dl.seed >>> 0 : (Math.random() * 4294967296) >>> 0, kit = D.build(save, S);
-    setWorld(seed, realm.id, realm.theme, mut ? { wispMul: mut.wispMul || 1, ringMul: mut.ringMul || 1 } : o.first ? { near: true } : null); setHero(save.active);
+    var asc = !dl && !o.first && D.ascentOf ? D.ascentOf(save, realm.id) : { level: 0, day: 1, wisps: 1 };
+    setWorld(seed, realm.id, realm.theme, mut ? { wispMul: mut.wispMul || 1, ringMul: mut.ringMul || 1 } : o.first ? { near: true } : asc.level ? { wispMul: asc.wisps } : null); setHero(save.active);
     if (mut) { var mj = mut.jump || 1, mr = mut.run || 1; kit.t.jumpHeight *= mj; kit.t.apexTime *= Math.sqrt(mj); kit.t.runSpeed *= mr; kit.t.maxSpeed *= mr; if (mut.glide && !kit.m.glide) { kit.m.glide = true; kit.R.moves.push('glide'); } }
-    var sp = T.start(), p = S.makePlayer(sp.x, sp.y, sp.z, sp.yaw), day = Math.round((realm.day + kit.R.day) * (mut && mut.day || 1));
+    var sp = T.start(), p = S.makePlayer(sp.x, sp.y, sp.z, sp.yaw), day = Math.round((realm.day + kit.R.day) * (mut && mut.day || 1) * asc.day);
     run = { p: p, cfg: { m: kit.m, t: kit.t }, R: kit.R, realm: realm.id, day: day, left: day, started: false, shards: 0, streak: 0, streakT: 0, beacons: 0, vaults: [], falls: 0, saves: kit.R.saves, over: false, gateT: 0, leftHub: false, stepT: 0, tickT: 0, hint: save.stats.runs < 2 ? 1 : 0, hintT: 0, t0: time, fade: 0, respawnT: 0, endT: 0, lastIsle: null,
-      wisps: 0, rings: 0, flow: 0, flowT: 0, flowOn: false, flowPeak: 0, invuln: 0, guard: kit.R.wispGuard || 0, boons: [], picking: false, memory: false, daily: !!dl, dailyDay: dl ? dl.day : null, mutator: mut, payMul: mut && mut.pay || 1, glassMul: mut && mut.glassMul || 1, baseRun: kit.t.runSpeed, baseMax: kit.t.maxSpeed, trail: D.trailColor ? D.trailColor(save) : null,
+      wisps: 0, rings: 0, flow: 0, flowT: 0, flowOn: false, flowPeak: 0, invuln: 0, guard: kit.R.wispGuard || 0, boons: [], picking: false, memory: false, daily: !!dl, dailyDay: dl ? dl.day : null, ascent: asc.level, mutator: mut, payMul: mut && mut.pay || 1, glassMul: mut && mut.glassMul || 1, baseRun: kit.t.runSpeed, baseMax: kit.t.maxSpeed, trail: D.trailColor ? D.trailColor(save) : null,
       errands: (D.pickErrands ? D.pickErrands(seed, realm.id) : []).map(function (e) { return { id: e.id, k: e.k, n: e.n, name: e.name, done: false }; }) };
     p.stam = S.pipCount(run.cfg);
     cam.yaw = sp.yaw + Math.PI; cam.pitch = 0.3; cam.dist = 11; cam.manual = 0; focus.set(sp.x, sp.y + 1.3, sp.z);
-    dayT = 0.03; acc = 0; paused = false; run.flowShards = 0; run.moveBoon = false; run.offerT = 0;
+    dayT = 0.03; acc = 0; paused = false; run.flowShards = 0; run.moveBoon = false; run.offerT = 0; run.gustT = 10; run.gustOn = 0; run.gustSign = 1; run.gustWarned = false;
     camera.clearViewOffset(); st.shift = 0; curShift = 0; Game.stage.shift = 0;   // the menus slide the view up to clear a sheet; a run must not inherit that
     syncButtons(); buildHud(); clearInput(); setMode('play'); Sfx.music('run'); Sfx.setDay(0);
     if (run.hint) toast(realm.name, 'Light a beacon, then come home through the gate before dark.', 3.2);
-    else toast(mut ? mut.name : realm.name, mut ? mut.text : T.beacons.length + ' beacons to light. Be home before dark.', 3.6);
+    else toast(mut ? mut.name : realm.name + (asc.level ? ' \u00b7 Ascent ' + asc.level : ''), mut ? mut.text : T.beacons.length + ' beacons to light. Be home before dark.', 3.6);
   }
   function syncButtons() { $('#b-dive').hidden = !run.cfg.m.dive; $('#b-crouch').hidden = !(run.cfg.m.slide || run.cfg.m.stomp || run.cfg.m.highJump); }
   Game.startRun = startRun;
@@ -68,7 +69,7 @@
     if (!run || run.over) return; run.over = true; run.extracted = extracted;
     run.errands.forEach(function (e) { if (!e.done && errandMet(e, true)) e.done = true; });
     var res = D.settle(save, { realm: run.realm, shards: run.shards, beacons: run.beacons, beaconsTotal: T.beacons.length, vaults: run.vaults, vaultsTotal: T.vaults.length, extracted: extracted, falls: run.falls, timeLeft: run.left, dustBonus: run.R.dust, vaultBonus: run.R.vault,
-      wisps: run.wisps, rings: run.rings, wispPay: run.R.wispPay || 0, flowPeak: run.flowPeak, flowShards: run.flowShards, perks: run.R, errandsDone: run.errands.filter(function (e) { return e.done; }).map(function (e) { return e.id; }), errandsTotal: run.errands.length, memory: run.memory, daily: run.daily, dailyDay: run.dailyDay, payMul: run.payMul, glassMul: run.glassMul });
+      wisps: run.wisps, rings: run.rings, wispPay: run.R.wispPay || 0, flowPeak: run.flowPeak, flowShards: run.flowShards, perks: run.R, errandsDone: run.errands.filter(function (e) { return e.done; }).map(function (e) { return e.id; }), errandsTotal: run.errands.length, memory: run.memory, daily: run.daily, dailyDay: run.dailyDay, ascent: run.ascent, payMul: run.payMul, glassMul: run.glassMul });
     $('#app').classList.remove('boon'); run.picking = false; run.respawnT = 0; run.fade = 0; run.invuln = 0; $('#vig').style.opacity = 0; rig.root.visible = true;
     Game.persist(); run.res = res; clearInput();
     if (extracted) { Sfx.extract(); parts.emit(60, run.p.x, run.p.y + 1, run.p.z, { color: 0xffd774, speed: 5, life: 1.2, size: 0.7, g: 1 }); buzz([20, 40, 20]); }
@@ -205,9 +206,16 @@
       else if (e.k === 'kick') { addFlow(0.1); rig.sqV = 4; parts.emit(6, P.x - P.wnx * 0.3, P.y + 0.6, P.z - P.wnz * 0.3, { speed: 1.6, life: 0.35, size: 0.45, color: 0xfff2d8 }); Sfx.kick(); buzz(8); }
       else if (e.k === 'spring') { addFlow(0.08); rig.sqV = 7; parts.emit(16, P.x, P.y, P.z, { speed: 3, life: 0.6, size: 0.6, color: 0x6fe9d6 }); Sfx.spring(); buzz(15); }
       else if (e.k === 'dive') { addFlow(0.05); Sfx.dive(); } else if (e.k === 'stomp') Sfx.stomp(); else if (e.k === 'glide') Sfx.glide(); else if (e.k === 'mantle') Sfx.mantle();
-      else if (e.k === 'land') { rig.sqV = Math.max(-9, e.vy * 0.28); parts.emit(e.was === 'stomp' ? 14 : 5, P.x, P.y + 0.1, P.z, { speed: e.was === 'stomp' ? 3.4 : 1.8, life: 0.4, size: 0.5, up: 0.1, color: 0xfff2d8 }); Sfx.land(-e.vy); if (e.vy < -18) { buzz(12); cam.shake = 0.25; } }
+      else if (e.k === 'land') { if (e.was === 'stomp' && P.gs && P.gs.sealed) breakSeal(P.gs);
+        rig.sqV = Math.max(-9, e.vy * 0.28); parts.emit(e.was === 'stomp' ? 14 : 5, P.x, P.y + 0.1, P.z, { speed: e.was === 'stomp' ? 3.4 : 1.8, life: 0.4, size: 0.5, up: 0.1, color: 0xfff2d8 }); Sfx.land(-e.vy); if (e.vy < -18) { buzz(12); cam.shake = 0.25; } }
     }
     P.ev.length = 0;
+  }
+  function breakSeal(s) {
+    for (var i = 0; i < T.vaults.length; i++) { var o = T.vaults[i]; if (o.s !== s || o.open) continue;
+      o.open = true; run.vaults.push(o.kind); G.openVault(W, i); Sfx.vault(); Sfx.stomp(); buzz([20, 20, 40]); cam.shake = 0.35; addFlow(0.25); $('#h-vaults').children[run.vaults.length - 1].className = 'open';
+      parts.emit(30, o.x, o.y + 0.3, o.z, { color: 0xfff2d8, speed: 4, life: 0.7, size: 0.5, g: 7 }); parts.emit(40, o.x, o.y + 0.8, o.z, { color: 0xffd774, speed: 4, life: 1.0, size: 0.6, g: 4, up: 0.9 });
+      toast('Vault opened', 'Its stardust comes home with you.', 2.2); }
   }
   function respawn() {
     var P = run.p, a = run.lastIsle || T.isles[T.hub], free = run.saves > 0;
@@ -228,6 +236,7 @@
     acc += dt;
     while (acc >= STEP && n < 8) {
       S.step(P, T, run.cfg, inp, STEP); events(); acc -= STEP; n++;
+      if (run.gustOn > 0 && !P.grounded && P.state !== 'hang' && P.state !== 'mantle' && P.state !== 'climb' && P.state !== 'wall') { P.vx += T.gustX * run.gustSign * T.gust * STEP; P.vz += T.gustZ * run.gustSign * T.gust * STEP; }
       for (var di = 0; di < T.drafts.length; di++) {            // thermals: step in and go up
         var dr = T.drafts[di], ddx = P.x - dr.x, ddz = P.z - dr.z; if (ddx * ddx + ddz * ddz > dr.r * dr.r || P.y < dr.y0 - 0.3 || P.y > dr.y1 || P.state === 'stomp' || P.state === 'mantle' || P.state === 'hang') continue;
         if (P.grounded) { if (P.y > dr.y0 + 0.5) continue; P.grounded = false; P.state = 'air'; P.gs = null; P.y += 0.06; P.vy = 5; P.air = null; if (!run.inDraft) { Sfx.glide(); hintOnce('draft', 'A thermal', 'It carries you up. Steer off it at the top.'); } }
@@ -250,6 +259,13 @@
     run.flowT -= dt; if (run.flowT <= 0 && run.flow > 0) { run.flow = Math.max(0, run.flow - dt * (run.flowOn ? 0.16 : 0.3) / (run.R.flowHold || 1)); if (run.flowOn && run.flow < 0.4) run.flowOn = false; }
     run.cfg.t.runSpeed = run.baseRun * (run.flowOn ? 1.07 : 1); run.cfg.t.maxSpeed = run.baseMax * (run.flowOn ? 1.07 : 1);
     things(dt);
+    // gusts: a second of warning, then three seconds of wind that leans on anyone in the air
+    if (T.gust && run.started) {
+      run.gustT -= dt;
+      if (run.gustOn > 0) { run.gustOn -= dt; for (var gk = 0; gk < 2; gk++) parts.emit(1, focus.x + (Math.random() - 0.5) * 30, focus.y - 1 + Math.random() * 8, focus.z + (Math.random() - 0.5) * 30, { color: 0xdfe8ff, speed: 0.3, life: 0.7, size: 0.28, g: 0, up: 0, vx: T.gustX * run.gustSign * 26, vz: T.gustZ * run.gustSign * 26 }); }
+      else if (run.gustT <= 0) { run.gustOn = 3; run.gustT = 9 + Math.random() * 6; run.gustWarned = false; }
+      else if (run.gustT < 1.2 && !run.gustWarned) { run.gustWarned = true; run.gustSign = Math.random() < 0.5 ? -1 : 1; Sfx.glide(); floater('Gust', 'flow'); hintOnce('gust', 'A gust', 'The wind is rising. It leans on you while you are in the air: lean back.'); }
+    }
     if (run.started && !run.over) run.left -= dt;
     // footsteps and the glide swell
     var sp = Math.sqrt(P.vx * P.vx + P.vz * P.vz);
@@ -270,7 +286,8 @@
     }
     for (i = 0; i < T.vaults.length; i++) {
       o = T.vaults[i]; if (o.open) continue; dx2 = o.x - P.x; dz2 = o.z - P.z; dy2 = o.y - P.y;
-      if (!run.vaultSeen && dx2 * dx2 + dz2 * dz2 < 120 && o.kind !== 'cache') { run.vaultSeen = true; hintOnce('v-' + o.kind, o.kind === 'chimney' ? 'A vault up a chimney' : o.kind === 'pillar' ? 'A vault on a pillar' : 'A vault across the gap', o.kind === 'chimney' ? 'Jump at one wall, then jump again, and again, to kick your way up.' : o.kind === 'pillar' ? 'Too tall for a plain jump. A beacon\u2019s boon or another climber could reach it.' : 'Too far for a plain jump. A glide, a dive or an air jump would carry it.'); }
+      if (!run.vaultSeen && dx2 * dx2 + dz2 * dz2 < 120 && o.kind !== 'cache') { run.vaultSeen = true; var VH = { chimney: ['A vault up a chimney', 'Jump at one wall, then jump again, and again, to kick your way up.'], pillar: ['A vault on a pillar', 'Too tall for a plain jump. A high jump, an air jump or a climb would reach it.'], islet: ['A vault across the gap', 'Too far for a plain jump. A glide, a dive, a long jump or an air jump would carry it.'], sealed: ['A sealed vault', 'The lid gives only to a stomp: Crouch in the air, right above it.'], spire: ['A vault on a spire', 'Nothing to kick off. Climb it, or find a way to come down on it from above.'] }; if (VH[o.kind]) hintOnce('v-' + o.kind, VH[o.kind][0], VH[o.kind][1]); }
+      if (o.kind === 'sealed') continue;                      // opened by a stomp on its lid, in events()
       if (dx2 * dx2 + dz2 * dz2 < 3.2 && dy2 > -1.5 && dy2 < 1.2) {
         o.open = true; run.vaults.push(o.kind); G.openVault(W, i); Sfx.vault(); buzz([10, 20, 30]); $('#h-vaults').children[run.vaults.length - 1].className = 'open';
         parts.emit(40, o.x, o.y + 0.8, o.z, { color: 0xffd774, speed: 4, life: 1.0, size: 0.6, g: 4, up: 0.9 });
