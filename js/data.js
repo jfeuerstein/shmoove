@@ -218,8 +218,8 @@
   function reset(s) { var f = fresh(), k; for (k in s) delete s[k]; for (k in f) s[k] = f[k]; return s; }   // in place: game.js and ui.js hold the same object
 
   /* ---------------- rank ---------------- xp is the stardust brought home from expeditions */
-  var RANK_NEED = [250, 350, 900, 1400, 2300, 3100, 4000, 4700, 5300];
-  function rankNeed(r) { return RANK_NEED[r - 1] || 5600 + (r - 10) * 400; }
+  var RANK_NEED = [175, 245, 630, 980, 1610, 2170, 2800, 3290, 3710];
+  function rankNeed(r) { return RANK_NEED[r - 1] || 3920 + (r - 10) * 280; }
   function rankOf(xp) { var r = 1, need = rankNeed(1); while (xp >= need && r < MAX_RANK) { xp -= need; r++; need = rankNeed(r); } return { rank: r, into: r >= MAX_RANK ? Math.min(xp, need) : xp, need: need }; }
 
   /* ---------------- kit ---------------- */
@@ -456,19 +456,19 @@
     var vaults = run.vaults = run.vaults || [], wisps = run.wisps || 0, rings = run.rings || 0, done = run.errandsDone || [], vd = 0;
     if (run.daily) {
       var day = run.dailyDay || dayStamp(date); if (!save.dx || day > (save.dx.day || '')) save.dx = { day: day, done: false, best: 0 };   // the day you set out, not the day you got home
-      if (run.extracted && !save.dx.done) { save.dx.done = true; dailyFirst = true; dailyDust = Math.round(150 * realm.mul); st.dailies++; }
+      if (run.extracted && !save.dx.done) { save.dx.done = true; dailyFirst = true; dailyDust = Math.round(100 * realm.mul); st.dailies++; }
     }
     // a daily's mutator pays once: on the first time home. After that it is practice.
     var pm = run.daily && !dailyFirst ? 1 : (run.payMul || 1), gm = run.daily && !dailyFirst ? 1 : (run.glassMul || 1);
     var asc = Math.max(0, Math.min(MAX_ASCENT, run.ascent | 0)), mul = realm.mul * (1 + Math.min(DUST_CAP, run.dustBonus || 0)) * pm * ascentRule(asc).pay;
-    vaults.forEach(function (k) { vd += k === 'cache' ? 15 : 40; });
+    vaults.forEach(function (k) { vd += k === 'cache' ? 10 : 28; });
     var eff = run.shards + (run.flowShards || 0) * (0.5 + (P.flowPay || 0));   // star-glass taken in flow counts half again
-    var base = eff * 0.4 * (1 + (P.glassPay || 0)) + run.beacons * 25 * (1 + (P.beaconPay || 0)) + vd * (1 + (run.vaultBonus || 0)) + wisps * 3 * (1 + (run.wispPay || 0)) + rings * 2 * (1 + (P.ringPay || 0));
+    var base = eff * 0.3 * (1 + (P.glassPay || 0)) + run.beacons * 18 * (1 + (P.beaconPay || 0)) + vd * (1 + (run.vaultBonus || 0)) + wisps * 2 * (1 + (run.wispPay || 0)) + rings * 1.5 * (1 + (P.ringPay || 0));   // a good first-realm run is worth a call or two
     var lit = run.beaconsTotal ? Math.min(1, run.beacons / run.beaconsTotal) : 0, bonus = (1 + 0.45 * lit) * (run.extracted ? 1 : 0.5);   // every beacon lit is worth the same in every realm; night halves it
     var dusk = run.extracted ? Math.min(0.1, Math.floor((run.timeLeft || 0) / 10) * 0.01) * (1 + (P.duskPay || 0)) : 0;                    // a point for every ten seconds of daylight brought home
-    var haul = Math.round(base * bonus * mul * (1 + dusk)), errandDust = Math.round(done.length * 30 * realm.mul * (1 + (P.errandPay || 0)) * (run.extracted ? 1 : 0.5));
+    var haul = Math.round(base * bonus * mul * (1 + dusk)), errandDust = Math.round(done.length * 20 * realm.mul * (1 + (P.errandPay || 0)) * (run.extracted ? 1 : 0.5));
     var glass = Math.round(eff * realm.mul * gm * (run.extracted ? 1 : 0.5));
-    if (run.memory) { st.memories++; if (save.lore < LORE.length) { memory = LORE[save.lore]; save.lore++; memoryDust = 60; } else memoryDust = 20; if (!run.extracted) memoryDust = Math.round(memoryDust / 2); }   // past the last page, an echo still pays a little
+    if (run.memory) { st.memories++; if (save.lore < LORE.length) { memory = LORE[save.lore]; save.lore++; memoryDust = 40; } else memoryDust = 14; if (!run.extracted) memoryDust = Math.round(memoryDust / 2); }   // past the last page, an echo still pays a little
     var dust = haul + errandDust + dailyDust + memoryDust, before = rankOf(save.xp).rank, g = gradeOf(run);
     if (run.daily && dust > save.dx.best) save.dx.best = dust;
     save.dust += dust; save.glass += glass; save.xp += dust;
